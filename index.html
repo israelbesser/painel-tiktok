@@ -140,7 +140,7 @@ const COLS = {
     ["handle","Criador","","fixa"], ["situacao","Situação","","sit","Vendeu: teve venda no período. Vendeu antes: vendeu antes do período. Posta e não vendeu: tem vídeo ou live, sem venda."],
     ["telefone","Telefone","","tel"], ["contato","Contato","","con"], ["obs","Observação","","obs"], ["amostras","Amostras enviadas","SKU, por fora","amo","SKUs de amostra que mandamos por fora da Central. Separe por vírgula"], ["ia","IA?","marcado à mão","ia","O criador usa IA nos vídeos? O TikTok não informa: quem olhar os vídeos marca aqui"],
     ["seguidores","Seguidores","","num"], ["vitrine","Produtos na vitrine","lista","num","Nossos anúncios que o criador pôs na vitrine"],
-    ["gmvP","Vendas R$",PERI,"rs","Pedidos pagos que vieram do criador (inclui cancelado depois de pago, como na tela do TikTok)"], ["itensP","Itens vendidos",PERI,"num"], ["comissaoPc","Comissão",PERI + ", %","pc","Comissão do criador ÷ vendas dele"],
+    ["gmvP","Vendas R$",PERI,"rs","Pedidos pagos que vieram do criador, pelo valor que o cliente pagou (conta do TikTok). Inclui cancelado depois de pago. Por isso não fecha com Vendas R$ da aba Produtos, que é o nosso preço e sem cancelado"], ["itensP","Itens vendidos",PERI,"num"], ["comissaoPc","Comissão",PERI + ", %","pc","Comissão do criador ÷ vendas dele. Comissão já paga, mais a prevista do que ainda vai ser pago; cancelado e devolvido não entram"],
     ["videosP","Vídeos",PERI,"num","Vídeos com views no período"], ["viewsP","Views",PERI,"num"], ["conversaoP","Conversão",PERI,"pc","Pedidos ÷ cliques no produto, nos vídeos dele"],
     ["gmv_mil_views","R$ por mil views",PERI,"rs","Só com 1.000 views ou mais"], ["devolP","Devolução",PERI,"pc","Itens devolvidos ou reembolsados ÷ itens vendidos"],
     ["gmv_lista","Vendas R$","lista","rs","Número da tela Gerenciar criadores; o período dela não foi confirmado"], ["itens_lista","Itens vendidos","lista","num"], ["videos_lista","Vídeos","lista","num"], ["amostras_lista","Amostras","lista","num","Amostras pela Central"],
@@ -149,7 +149,7 @@ const COLS = {
     ["titulo","Anúncio","","fixa"], ["skuTxt","SKU","","txt"], ["alTxt","Atenção","","al"], ["noAr","No ar?","pausar / reativar","anu","Tira o anúncio do ar no TikTok (ou põe de volta). Leva 1 a 2 minutos; o resultado aparece aqui"],
     ["views","Views",PERI,"num","Vezes que o produto apareceu na tela (impressões)"], ["cliques","Cliques",PERI,"num"], ["ctr","Clicou",PERI,"pc","Cliques ÷ views"],
     ["conversao","Conversão",PERI,"pc","Pedidos ÷ cliques"], ["carrinho","No carrinho",PERI,"num"], ["vendidos","Itens vendidos",PERI,"num","Sem pedido cancelado"], ["gmv","Vendas R$",PERI,"rs","Sem pedido cancelado"],
-    ["mc","Margem",PERI,"pc","MC na conta da precificação: preço − custo − comissão da faixa − taxa por item. Só itens com custo"], ["gmv_ant","Vendas R$","período antes","rs","O mesmo número de dias, logo antes"], ["pct_afiliado","Por criador",PERI,"pc","Parte da venda que veio de criador (conta do TikTok)"],
+    ["mc","Margem",PERI,"pc","MC na conta da precificação: preço − custo − comissão da faixa − taxa por item. Só itens com custo. O custo é o do SKU do anúncio: SKU errado no anúncio = margem errada. Venda anterior a 06/12/2026 usa o custo de hoje, não o da época"], ["gmv_ant","Vendas R$","período antes","rs","O mesmo número de dias, logo antes"], ["pct_afiliado","Por criador",PERI,"pc","Parte da venda que veio de criador (conta do TikTok)"],
     ["vitrines","Em vitrines","hoje","num","Conta do TikTok. Inclui criador que não aparece em Gerenciar criadores"], ["videosP","Vídeos",PERI,"num","Vídeos com views no período"],
     ["topTxt","Quem mais vendeu",PERI,"top","Somando as variações. Por SKU: abra o anúncio"], ["av_pos","Avaliação positiva","4 e 5 estrelas","num"], ["av_neg","Avaliação negativa","1 e 2 estrelas","num"], ["nota","Nota","","nota"],
     ["devolvidos","Devolvidos",PERI,"num","Unidades vendidas no período que voltaram ou foram reembolsadas (inclui em andamento)"], ["taxa_devol","% devolvido",PERI,"pc"], ["motTxt","Motivo principal","","txt"],
@@ -236,8 +236,16 @@ function preparar() {
   const nossa = D.casos.filter(x => x.nossa).length; if (nossa) $("#abas [data-a=casos]").insertAdjacentHTML("beforeend", `<span class="bolinha">${nossa}</span>`);
   $("#de").min = $("#ate").min = D.dias[0]; $("#de").max = $("#ate").max = D.dias[D.dias.length - 1];
 }
+const hm = s => s ? `${br(s)} ${s.slice(11, 16)}` : "?";
 function escrever() {
-  $("#quando").textContent = `Vendas até ${br(D.ultimo_dia)}` + (D.ultimo_api < D.ultimo_dia ? ` · views e vídeos até ${br(D.ultimo_api)} (o TikTok fecha com atraso)` : "") + ` · lido em ${br(D.gerado_em)}` + (D.vitrines_lidas < D.vitrines_total ? ` · vitrines lidas: ${num(D.vitrines_lidas)} de ${num(D.vitrines_total)}` : "");
+  // o que está velho aparece em vermelho, na frente: painel sem atualizar há mais de 26 h, último dia de vendas
+  // ainda não lido inteiro, GIRO com mais de 3 dias
+  const horas = (Date.now() - new Date(D.gerado_em)) / 36e5, al = [];
+  if (horas > 26) al.push(`PAINEL SEM ATUALIZAR desde ${hm(D.gerado_em)}: os números abaixo estão velhos`);
+  if (D.vendas_lidas && D.vendas_lidas.slice(0, 10) <= D.ultimo_dia) al.push(`vendas de ${br(D.ultimo_dia)} incompletas (lidas só até ${hm(D.vendas_lidas)})`);
+  const giroDias = D.giro ? (new Date(D.gerado_em.slice(0, 10)) - new Date(D.giro.slice(0, 10))) / 864e5 : null;
+  if (giroDias != null && giroDias > 3) al.push(`estoque do GIRO de ${br(D.giro)} (${Math.round(giroDias)} dias atrás)`);
+  $("#quando").innerHTML = (al.length ? `<b style="color:var(--red)">${esc(al.join(" · "))}</b> · ` : "") + esc(`Vendas até ${br(D.ultimo_dia)}` + (D.ultimo_api < D.ultimo_dia ? ` · views e vídeos até ${br(D.ultimo_api)} (o TikTok fecha com atraso)` : "") + ` · lido em ${hm(D.gerado_em)}` + (D.giro && !(giroDias > 3) ? ` · GIRO de ${br(D.giro)}` : "") + (D.vitrines_lidas < D.vitrines_total ? ` · vitrines lidas: ${num(D.vitrines_lidas)} de ${num(D.vitrines_total)}` : ""));
 }
 
 const foto = p => p.img && /^https:/.test(p.img) ? `<img class="foto" loading="${aba === "resumo" ? "eager" : "lazy"}" referrerpolicy="no-referrer" alt="" src="${esc(p.img)}">` : `<span class="foto"></span>`;
@@ -275,6 +283,10 @@ function celula(r, [k, , , tipo]) {
 
 // ------------------------------------------------------------ pausar / reativar anúncio
 // o último pedido feito pelo painel vale mais que o painel, se for mais novo que ele
+const venceu = a => a.situacao === "pendente" && (a.vencido || (a.pedido_em && Date.now() - new Date(a.pedido_em) > 15 * 60e3));
+const esperando = a => a.situacao === "pendente" && !venceu(a);
+const emAnalise = r => { const a = ANU[r.id]; return !!(a && a.situacao === "feito" && a.acao === "reativar" && a.status_depois === "PENDING" && a.feito_em && new Date(a.feito_em) > new Date(D.gerado_em)); };
+const pedindo = new Set();
 function noAr(r) {
   const a = ANU[r.id];
   if (a && a.feito_em && new Date(a.feito_em) > new Date(D.gerado_em)) {
@@ -285,10 +297,12 @@ function noAr(r) {
 }
 function celAnuncio(r) {
   const a = ANU[r.id], quem = a ? esc(String(a.pedido_por).split("@")[0]) : "", hora = s => s ? new Date(s).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "";
-  if (a && a.situacao === "pendente") return `<td><span class="tag y">${a.acao === "pausar" ? "Pausando" : "Reativando"}…</span><br><span class="sub">pedido por ${quem}</span></td>`;
+  if (a && esperando(a)) return `<td><span class="tag y">${a.acao === "pausar" ? "Pausando" : "Reativando"}…</span><br><span class="sub">pedido por ${quem}</span></td>`;
   const ar = noAr(r), trava = EDITA ? "" : ` disabled title="Este usuário só pode ver"`;
-  const nota = !a ? "" : a.situacao === "falhou" ? `<br><span class="sub" style="color:var(--red)" title="${esc(a.detalhe)}">não deu: ${esc(String(a.detalhe || "").slice(0, 60))}</span>`
+  const nota = !a ? "" : venceu(a) ? `<br><span class="sub" style="color:var(--red)" title="O robô não executou o pedido em 15 minutos. Nada foi mudado no TikTok">não deu: o robô não respondeu. Peça de novo</span>`
+    : a.situacao === "falhou" ? `<br><span class="sub" style="color:var(--red)" title="${esc(a.detalhe)}">não deu: ${esc(String(a.detalhe || "").slice(0, 60))}</span>`
     : `<br><span class="sub" title="${esc(a.detalhe || "")}">${a.situacao === "nada a fazer" ? esc(a.detalhe || "") : (a.acao === "pausar" ? "pausado" : "reativado") + " por " + quem} · ${hora(a.feito_em)}</span>`;
+  if (emAnalise(r)) return `<td style="white-space:nowrap"><span class="tag y" title="O TikTok está analisando o anúncio antes de pôr de volta no ar">Em análise</span>${nota}</td>`;
   return `<td style="white-space:nowrap"><span class="tag ${ar ? "g" : "r"}">${ar ? "No ar" : "Fora"}</span> <button class="btn" style="padding:3px 9px;font-size:12px" data-anu="${ar ? "pausar" : "reativar"}"${trava}>${ar ? "Pausar" : "Reativar"}</button>${nota}</td>`;
 }
 async function pedirAnuncio(id, acao) {
@@ -298,18 +312,22 @@ async function pedirAnuncio(id, acao) {
 Ele para de aparecer e de vender. Dá para reativar aqui mesmo.` : `Pôr de volta no ar o anúncio ${nome}?
 
 O TikTok pode passar por análise antes de voltar.`)) return;
+  if (pedindo.has(id)) return;      // segundo clique enquanto o primeiro ainda está indo
+  pedindo.add(id);
   try {
-    await (NUVEM ? rpc("painel_tiktok_anuncio", {p_produto: id, p_acao: acao})
+    const j = await (NUVEM ? rpc("painel_tiktok_anuncio", {p_produto: id, p_acao: acao})
       : local("/tiktok/anuncio", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({produto: id, acao})}));
-    ANU[id] = {produto: id, acao, situacao: "pendente", pedido_por: "você"}; tabela(); vigiar();
+    if (j && j.situacao === "falhou") { try { await lerAnuncios(); } catch (e) {} tabela(); alert("Não foi: o robô não pôde ser chamado agora. Nada foi mudado no TikTok. Tente de novo daqui a pouco."); }
+    else { ANU[id] = {produto: id, acao, situacao: "pendente", pedido_por: "você", pedido_em: new Date().toISOString()}; tabela(); vigiar(); }
   } catch (e) { alert("Não foi: " + e.message); }
+  pedindo.delete(id);
 }
 const lerAnuncios = async () => { const l = await (NUVEM ? rpc("painel_tiktok_anuncios") : local("/tiktok/anuncios")); ANU = Object.fromEntries((l || []).map(a => [a.produto, a])); };
-function vigiar(vezes = 0) {   // o robô leva 1 a 2 minutos: relê de 15 em 15 s até não ter pedido pendente (no máximo 10 min)
+function vigiar(vezes = 0) {   // o robô leva 1 a 2 minutos: relê de 15 em 15 s até não ter pedido esperando (pedido vence em 15 min)
   clearTimeout(vigiando);
   vigiando = setTimeout(async () => {
     try { await lerAnuncios(); if (aba === "produtos") tabela(); } catch (e) {}
-    if (Object.values(ANU).some(a => a.situacao === "pendente") && vezes < 40) vigiar(vezes + 1);
+    if (Object.values(ANU).some(esperando) && vezes < 60) vigiar(vezes + 1); else if (aba === "produtos") tabela();
   }, 15000);
 }
 
@@ -369,7 +387,7 @@ function tudo() { mostra = 200; filtros(); tabela(); $("#mesa").scrollTop = 0; }
 function irPara(a) { aba = a; const r = a === "resumo"; $("#resumo").style.display = r ? "block" : "none"; for (const i of ["#tiles", "#filtros", "#mesa", "#baixar"]) $(i).style.display = r ? "none" : ""; document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.a === a)); $("#gaveta").style.display = "none"; r ? resumo() : tudo(); }
 
 // ---------------------------------------------------------------- resumo
-function somaLoja(a, b) { const s = [0, 0, 0, 0, 0]; for (let i = Math.max(a, 0); i <= b; i++) D.loja[i].forEach((v, k) => s[k] += v); return s; }
+function somaLoja(a, b) { const s = [0, 0, 0, 0, 0, 0]; for (let i = Math.max(a, 0); i <= b; i++) D.loja[i].forEach((v, k) => s[k] += v); return s; }
 function resumo() {
   const {a, b} = PER, n = b - a + 1, L = somaLoja(a, b), A = a - n >= 0 ? somaLoja(a - n, a - 1) : null;
   const var_ = A && A[0] ? L[0] / A[0] - 1 : null, mc = div(L[3], L[4]), mcAnt = A ? div(A[3], A[4]) : null;
@@ -383,7 +401,7 @@ function resumo() {
   const chamar = vend.filter(c => !c.telefone && !c.contato && editavel(c)).sort(por("gmvP")).slice(0, 8), oferecer = P.filter(p => p.alertas.includes("Converte bem, falta vídeo") && p.estoque > 0).sort(por("gmv")).slice(0, 8);
   const devolve = P.filter(p => p.alertas.includes("Devolve muito")).sort(por("devolvidos")).slice(0, 8), tenta = C.filter(c => c.situacao === "Posta e não vendeu" && c.viewsP > 0).sort(por("viewsP")).slice(0, 8);
   const urgente = D.casos.filter(x => x.nossa).sort((x, y) => x.prazoOrd - y.prazoOrd);
-  $("#resumo").innerHTML = `<div class="kpis">${kpi("Vendas no período", rs(L[0]), seta(var_), "Sem pedido cancelado")}${kpi("Margem", pc(mc), sm(mcAnt == null ? "na conta da precificação" : `${pc(mcAnt)} nos ${txt}`), "MC: preço − custo da precificação − comissão da faixa − taxa por item. Só itens com custo (" + pc(div(L[4], L[0])) + " das vendas)")}
+  $("#resumo").innerHTML = `<div class="kpis">${kpi("Vendas no período", rs(L[0]), seta(var_), "Sem pedido cancelado")}${kpi("Margem", pc(mc), sm(mcAnt == null ? "na conta da precificação" : `${pc(mcAnt)} nos ${txt}`), "MC: preço − custo da precificação − comissão da faixa − taxa por item. Só itens com custo (" + pc(div(L[4], L[0])) + " das vendas)" + (L[5] > 0 ? ". Em " + pc(div(L[5], L[4])) + " delas o custo é o de hoje, não o da época da venda" : ""))}
     ${kpi("Vieram de criadores", pc(div(afi, gTT)), sm(rs(afi) + " (conta do TikTok)"))}${kpi("Criadores que venderam", num(vend.length), sm(`de ${num(C.length)}`))}${kpi("Conversão", pc(div(soma(P, "pedidos"), cli)), sm("pedidos ÷ cliques"))}${kpi("Devolvido", pc(div(dev, un)), sm(`${num(dev)} de ${num(un)} unidades`))}</div>
     <div class="quadros">${urgente.length ? quadro("Devoluções esperando a nossa resposta", "Se o prazo passar, o TikTok decide a favor do comprador", linhas(urgente.slice(0, 6), x => x.produto || x.skuTxt, x => `${esc(x.acao)} · <span class="prazo ${x.restam < 86400 ? "r" : "y"}">${falta(x)}</span>`, "casos"), "largo alerta") : ""}
     ${quadro("Vendas e margem por dia", "Sem pedido cancelado. Margem na conta da precificação, só itens com custo.", `<svg id="grafico" role="img" aria-label="Vendas e margem por dia"></svg><div class="legenda"><span><i style="background:var(--acc)"></i>Vendas R$</span><span><i style="background:var(--mc)"></i>Margem %</span></div>`, "largo")}
@@ -489,7 +507,7 @@ async function salvar(el) {
 }
 
 async function baixar() {
-  const fmt = {num:"#,##0", rs:'"R$" #,##0.00', pc:"0.0%", nota:"0.0"}, seguro = v => typeof v === "string" && /^[=+\-]/.test(v) ? " " + v : v;
+  const fmt = {num:"#,##0", rs:'"R$" #,##0.00', pc:"0.0%", nota:"0.0"}, seguro = v => typeof v === "string" && /^[=+\-@\t]/.test(v) ? " " + v : v;
   const per = `${brAno(D.dias[PER.a])} a ${brAno(D.dias[PER.b])}`;
   const cols = COLS[aba].map(c => [c[0], c[2] ? `${c[1]} (${c[2] === PERI ? per : c[2]})` : c[1], fmt[c[3]] || null]);
   if (aba === "criadores") cols.splice(1, 0, ["nome", "Nome", null], ["link", "Perfil", null]);
@@ -539,7 +557,7 @@ document.addEventListener("input", e => { if (e.target.matches("input[data-f]"))
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gaveta").style.display = "none"; if (e.key === "Enter" && e.target.dataset.c) e.target.blur(); });
 
 async function abrirPainel() {
-  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(a => a.situacao === "pendente")) vigiar(); }
+  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(esperando)) vigiar(); }
   catch (e) { $("#mesa").style.display = ""; $("#mesa").innerHTML = `<div class="vazio">Não abriu: ${esc(e.message)}</div>`; }
 }
 if (NUVEM) {
