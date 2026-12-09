@@ -123,6 +123,7 @@ const brAno = iso => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "?"
 const limpo = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const soma = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
 const div = (a, b) => b ? a / b : null;
+let ANU = {}, EDITA = true, vigiando = null;
 let D, C, P, V, porC = {}, porP = {}, porH = {}, contatos = {}, aba = "resumo", mostra = 200, filtradas = [], PER = {a: 0, b: 0}, convLoja = 0;
 const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:"", ia:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}, casos: {q:"", st:"Em andamento"}};
 const O = {criadores: ["gmvP", -1], produtos: ["gmv", -1], videos: ["views", -1], casos: ["prazoOrd", 1]};
@@ -145,7 +146,7 @@ const COLS = {
     ["gmv_lista","Vendas R$","lista","rs","Número da tela Gerenciar criadores; o período dela não foi confirmado"], ["itens_lista","Itens vendidos","lista","num"], ["videos_lista","Vídeos","lista","num"], ["amostras_lista","Amostras","lista","num","Amostras pela Central"],
     ["cats","Do que fala","","txt"]],
   produtos: [
-    ["titulo","Anúncio","","fixa"], ["skuTxt","SKU","","txt"], ["alTxt","Atenção","","al"],
+    ["titulo","Anúncio","","fixa"], ["skuTxt","SKU","","txt"], ["alTxt","Atenção","","al"], ["noAr","No ar?","pausar / reativar","anu","Tira o anúncio do ar no TikTok (ou põe de volta). Leva 1 a 2 minutos; o resultado aparece aqui"],
     ["views","Views",PERI,"num","Vezes que o produto apareceu na tela (impressões)"], ["cliques","Cliques",PERI,"num"], ["ctr","Clicou",PERI,"pc","Cliques ÷ views"],
     ["conversao","Conversão",PERI,"pc","Pedidos ÷ cliques"], ["carrinho","No carrinho",PERI,"num"], ["vendidos","Itens vendidos",PERI,"num","Sem pedido cancelado"], ["gmv","Vendas R$",PERI,"rs","Sem pedido cancelado"],
     ["mc","Margem",PERI,"pc","MC na conta da precificação: preço − custo − comissão da faixa − taxa por item. Só itens com custo"], ["gmv_ant","Vendas R$","período antes","rs","O mesmo número de dias, logo antes"], ["pct_afiliado","Por criador",PERI,"pc","Parte da venda que veio de criador (conta do TikTok)"],
@@ -263,12 +264,53 @@ function celula(r, [k, , , tipo]) {
     case "tel": return `<td><input data-c="telefone" value="${esc(v)}" placeholder="adicionar" aria-label="Telefone de ${esc(r.handle)}" maxlength="40"${trava}></td>`;
     case "obs": return `<td><input class="obs" data-c="obs" value="${esc(v)}" aria-label="Observação de ${esc(r.handle)}" maxlength="500"${trava}></td>`;
     case "amo": return `<td><input class="amo" data-c="amostras" value="${esc(v)}" placeholder="SKU" aria-label="Amostras enviadas para ${esc(r.handle)}" maxlength="300"${trava}></td>`;
+    case "anu": return celAnuncio(r);
     case "ia": return `<td><select data-c="ia" style="width:70px" aria-label="${esc(r.handle)} usa IA?"${trava}>${["", "Sim", "Não"].map(s => `<option ${s === v ? "selected" : ""}>${s}</option>`).join("")}</select></td>`;
     case "con": return `<td><select data-c="contato" aria-label="Contato de ${esc(r.handle)}"${trava}>${D.situacoes_contato.map(s => `<option ${s === v ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></td>`;
     case "fixa": return aba === "criadores" ? `<td class="fixa"><b>@${esc(r.handle)}</b><br><span class="sub">${esc(r.nome)}${r.na_lista ? "" : (r.nome ? " · " : "") + "fora da lista"}</span></td>`
       : `<td class="fixa" title="${esc(v)}">${aba === "produtos" || aba === "casos" ? foto(r) : ""}${esc(v) || "(sem título)"}${aba === "produtos" && !r.ativo ? `<br><span class="sub">fora do ar</span>` : ""}</td>`;
     default: return `<td style="max-width:230px;overflow:hidden;text-overflow:ellipsis" title="${esc(v)}">${esc(v) || "–"}</td>`;
   }
+}
+
+// ------------------------------------------------------------ pausar / reativar anúncio
+// o último pedido feito pelo painel vale mais que o painel, se for mais novo que ele
+function noAr(r) {
+  const a = ANU[r.id];
+  if (a && a.feito_em && new Date(a.feito_em) > new Date(D.gerado_em)) {
+    if (a.situacao === "feito") return a.acao === "reativar";
+    if (a.situacao === "nada a fazer" && a.status_antes) return a.status_antes === "ACTIVATE" || a.status_antes === "PENDING";
+  }
+  return !!r.ativo;
+}
+function celAnuncio(r) {
+  const a = ANU[r.id], quem = a ? esc(String(a.pedido_por).split("@")[0]) : "", hora = s => s ? new Date(s).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "";
+  if (a && a.situacao === "pendente") return `<td><span class="tag y">${a.acao === "pausar" ? "Pausando" : "Reativando"}…</span><br><span class="sub">pedido por ${quem}</span></td>`;
+  const ar = noAr(r), trava = EDITA ? "" : ` disabled title="Este usuário só pode ver"`;
+  const nota = !a ? "" : a.situacao === "falhou" ? `<br><span class="sub" style="color:var(--red)" title="${esc(a.detalhe)}">não deu: ${esc(String(a.detalhe || "").slice(0, 60))}</span>`
+    : `<br><span class="sub" title="${esc(a.detalhe || "")}">${a.situacao === "nada a fazer" ? esc(a.detalhe || "") : (a.acao === "pausar" ? "pausado" : "reativado") + " por " + quem} · ${hora(a.feito_em)}</span>`;
+  return `<td style="white-space:nowrap"><span class="tag ${ar ? "g" : "r"}">${ar ? "No ar" : "Fora"}</span> <button class="btn" style="padding:3px 9px;font-size:12px" data-anu="${ar ? "pausar" : "reativar"}"${trava}>${ar ? "Pausar" : "Reativar"}</button>${nota}</td>`;
+}
+async function pedirAnuncio(id, acao) {
+  const p = porP[id], nome = p ? `"${p.titulo}" (${p.skuTxt})` : id;
+  if (!confirm(acao === "pausar" ? `Tirar do ar no TikTok o anúncio ${nome}?
+
+Ele para de aparecer e de vender. Dá para reativar aqui mesmo.` : `Pôr de volta no ar o anúncio ${nome}?
+
+O TikTok pode passar por análise antes de voltar.`)) return;
+  try {
+    await (NUVEM ? rpc("painel_tiktok_anuncio", {p_produto: id, p_acao: acao})
+      : local("/tiktok/anuncio", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({produto: id, acao})}));
+    ANU[id] = {produto: id, acao, situacao: "pendente", pedido_por: "você"}; tabela(); vigiar();
+  } catch (e) { alert("Não foi: " + e.message); }
+}
+const lerAnuncios = async () => { const l = await (NUVEM ? rpc("painel_tiktok_anuncios") : local("/tiktok/anuncios")); ANU = Object.fromEntries((l || []).map(a => [a.produto, a])); };
+function vigiar(vezes = 0) {   // o robô leva 1 a 2 minutos: relê de 15 em 15 s até não ter pedido pendente (no máximo 10 min)
+  clearTimeout(vigiando);
+  vigiando = setTimeout(async () => {
+    try { await lerAnuncios(); if (aba === "produtos") tabela(); } catch (e) {}
+    if (Object.values(ANU).some(a => a.situacao === "pendente") && vezes < 40) vigiar(vezes + 1);
+  }, 15000);
 }
 
 function filtrar() {
@@ -474,6 +516,7 @@ async function baixar() {
 document.addEventListener("click", e => {
   const t = e.target, el = s => t.closest(s);
   if (el("#abas button")) return irPara(el("#abas button").dataset.a);
+  if (el("button[data-anu]")) return pedirAnuncio(el("tr").dataset.id, el("button[data-anu]").dataset.anu);
   if (el("[data-ir]")) { const b = el("[data-ir]").dataset, id = b.id; irPara(b.ir); return abrir(id); }
   if (el("#baixar")) return baixar();
   if (el("#mais")) { mostra += 400; return tabela(); }
@@ -483,7 +526,7 @@ document.addEventListener("click", e => {
   if (el("#gaveta [data-prod]") && porP[el("[data-prod]").dataset.prod]) { irPara("produtos"); return abrir(el("[data-prod]").dataset.prod); }
   if (el("#gaveta [data-cri]") && porC[el("[data-cri]").dataset.cri]) { irPara("criadores"); return abrir(el("[data-cri]").dataset.cri); }
   if (el("th[data-k]")) { const k = el("th").dataset.k, o = O[aba]; O[aba] = [k, o[0] === k ? -o[1] : /handle|titulo|Txt$|cats|situacao|telefone|contato|obs|amostras|ia|produto|status|tipo|motivo|acao|pedido|prazoOrd/.test(k) && k !== "topTxt" ? 1 : -1]; return tabela(); }
-  if (el("#mesa tr[data-id]") && !el("input,select,a")) abrir(el("tr").dataset.id);
+  if (el("#mesa tr[data-id]") && !el("input,select,a,button")) abrir(el("tr").dataset.id);
 });
 document.addEventListener("change", e => {
   if (e.target.dataset.c) return salvar(e.target);
@@ -496,7 +539,7 @@ document.addEventListener("input", e => { if (e.target.matches("input[data-f]"))
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gaveta").style.display = "none"; if (e.key === "Enter" && e.target.dataset.c) e.target.blur(); });
 
 async function abrirPainel() {
-  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; preparar(); escrever(); atalho("30"); irPara("resumo"); }
+  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(a => a.situacao === "pendente")) vigiar(); }
   catch (e) { $("#mesa").style.display = ""; $("#mesa").innerHTML = `<div class="vazio">Não abriu: ${esc(e.message)}</div>`; }
 }
 if (NUVEM) {
