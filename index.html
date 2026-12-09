@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dymus TikTok</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=1">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#191919;--mut:#666;--ln:#e6e8ec;--acc:#257de0;--acc-tx:#fff;--red-bg:#fdeaea;--red:#b3261e;
+--yel-bg:#fff3d1;--yel:#7a5200;--chip:#eef0f4;--head:#fafbfc;--grn:#006c10;--grn-bg:#e2f5e5;--hover:#f3f8fe;--trilho:#e8f1fc}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--card:#191919;--tx:#efefef;--mut:#9c9c9c;--ln:#2d2d2d;--acc:#338ced;--acc-tx:#fff;
+--red-bg:#3d1d1b;--red:#ff9a92;--yel-bg:#3a3117;--yel:#f4d27a;--chip:#262626;--head:#1f1f1f;--grn:#53c556;--grn-bg:#18301f;--hover:#20262d;--trilho:#1d2a39}}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.4 "Segoe UI",system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{padding:14px 24px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+h1{font-size:20px;margin:0;font-weight:600}
+.sub{color:var(--mut);font-size:12px}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+.abas{display:inline-flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;background:var(--card)}
+.abas button{border:0;background:transparent;padding:8px 18px;font-weight:600;cursor:pointer}
+.abas button.on{background:var(--acc);color:var(--acc-tx)}
+.btn{background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:7px 14px;font-weight:600;cursor:pointer}
+.tiles{display:flex;flex-wrap:wrap;gap:10px;padding:8px 24px}
+.tile{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:7px 14px;min-width:120px}
+.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.tile span{color:var(--mut);font-size:12px}
+.filtros{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:4px 24px 10px}
+input[type=search]{width:270px}
+input[type=search],.filtros select,.filtros input[type=number]{padding:7px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--card)}
+.filtros input[type=number]{width:130px}
+.chip{border:1px solid var(--ln);background:var(--chip);border-radius:999px;padding:5px 12px;cursor:pointer}
+.chip.on{background:var(--acc);color:var(--acc-tx);border-color:var(--acc)}
+.conta{margin-left:auto;color:var(--mut)}
+.mesa{flex:1;min-height:200px;overflow:auto;margin:0 24px 16px;border:1px solid var(--ln);border-radius:10px;background:var(--card)}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:6px 10px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;z-index:2;background:var(--head);font-size:12.5px;cursor:pointer;user-select:none;vertical-align:bottom}
+th small{display:block;font-weight:400;color:var(--mut)}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.fixa{position:sticky;left:0;background:var(--card);z-index:1;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+th.fixa{background:var(--head);z-index:3}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--hover)}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+.tag{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--chip);margin-right:4px}
+.tag.g{background:var(--grn-bg);color:var(--grn)} .tag.y{background:var(--yel-bg);color:var(--yel)} .tag.r{background:var(--red-bg);color:var(--red)}
+td input,td select{border:1px solid var(--ln);background:var(--bg);border-radius:6px;padding:4px 7px;width:150px}
+td select{width:110px} td input.obs{width:200px}
+.ok{border-color:var(--grn)!important} .falhou{border-color:var(--red)!important;background:var(--red-bg)!important}
+.mais{display:block;margin:12px auto}
+.vazio{padding:40px;text-align:center;color:var(--mut)}
+#gaveta{position:fixed;top:0;right:0;bottom:0;width:min(760px,96vw);background:var(--card);border-left:1px solid var(--ln);box-shadow:-8px 0 30px #0003;
+overflow:auto;padding:18px 22px;z-index:10;display:none}
+#gaveta h2{margin:0 90px 2px 0;font-size:18px} #gaveta h3{margin:20px 0 6px;font-size:14px}
+#gaveta .x{position:absolute;right:16px;top:14px;border:0;background:var(--chip);border-radius:8px;padding:5px 11px;cursor:pointer}
+#gaveta td{white-space:normal} #gaveta th{position:static;cursor:default}
+#gaveta .tiles{padding:10px 0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#resumo{flex:1;overflow:auto;padding:4px 24px 24px;display:none}
+#resumo .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px 18px}
+.kpi span{color:var(--mut);font-size:13px} .kpi b{display:block;font-size:27px;font-weight:600;line-height:1.25} .kpi small{color:var(--mut);font-size:12px}
+.sobe{color:var(--grn)!important} .desce{color:var(--red)!important}
+.quadros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.quadro{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:16px 18px;min-width:0}
+.quadro.largo{grid-column:1/-1} .quadro h2{font-size:15px;margin:0} .quadro .sub{margin:1px 0 10px;display:block}
+.barra{display:grid;grid-template-columns:minmax(0,200px) 1fr;gap:12px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:4px 6px;border-radius:6px;cursor:pointer}
+.barra:hover,.linha:hover{background:var(--hover)}
+.foto{display:inline-block;width:34px;height:34px;object-fit:cover;border-radius:6px;background:var(--chip);vertical-align:middle;margin-right:9px;float:left}
+.linha .foto,.barra .foto{width:26px;height:26px;float:none;margin-right:8px}
+.corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.barra .medida{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.barra i{display:block;height:14px;background:var(--acc);border-radius:0 4px 4px 0;min-width:2px}
+.linha{display:flex;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--ln);background:none;text-align:left;padding:8px 6px;cursor:pointer}
+.linha:last-of-type{border-bottom:0} .linha .corta{flex:1} .linha .v{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}
+#dica{position:fixed;pointer-events:none;background:var(--tx);color:var(--card);padding:6px 10px;border-radius:8px;font-size:12.5px;z-index:20;display:none}
+#grafico{display:block;width:100%;height:210px} #grafico text{fill:var(--mut);font-size:12px}
+#entrar{margin:12vh auto;width:min(340px,92vw);background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:26px}
+#entrar label{display:block;margin:12px 0 4px} #entrar input{width:100%;padding:9px 11px;border:1px solid var(--ln);border-radius:8px;background:var(--bg)}
+#entrar button{width:100%;margin-top:18px;background:var(--acc);color:var(--acc-tx);border:0;padding:10px} #entrar p{color:var(--red);min-height:20px;margin:10px 0 0}
+@media (max-width:760px){header,.tiles,.filtros{padding-left:12px;padding-right:12px}.mesa{margin:0 12px 12px;min-height:60vh}#resumo{padding:4px 12px 20px}.quadros{grid-template-columns:minmax(0,1fr)}
+body{height:auto;min-height:100vh}.fixa{max-width:150px}.abas button{padding:8px 11px}.barra{grid-template-columns:minmax(0,120px) 1fr}#resumo .kpis{grid-template-columns:1fr 1fr;gap:8px}#resumo .kpi:first-child{grid-column:1/-1}.kpi b{font-size:22px}input[type=search]{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TikTok</h1>
+  <div class="abas" id="abas"><button data-a="resumo" class="on">Resumo</button><button data-a="criadores">Criadores</button><button data-a="produtos">Produtos</button><button data-a="videos">Vídeos</button></div>
+  <span class="sub" id="quando"></span>
+  <button class="btn" id="baixar" style="margin-left:auto">Baixar planilha</button>
+  <a class="sub" id="margem" href="/margem">Painel de margem</a>
+</header>
+<div class="tiles" id="tiles"></div>
+<div class="filtros" id="filtros"></div>
+<div class="mesa" id="mesa"><div class="vazio">Carregando…</div></div>
+<main id="resumo"></main>
+<div id="gaveta"></div><div id="dica"></div>
+<script>
+"use strict";
+const NUVEM = {"url": "https://suqpcevkuvpgjlmogjmw.supabase.co", "chave": "sb_publishable_CJErQAQJe5rwzUdmEvATfQ_ncQA9zbI"}; // a versão hospedada troca por {url, chave}; no PC fala com o painel_margem.py
+const $ = s => document.querySelector(s);
+const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nf = new Intl.NumberFormat("pt-BR"), rf = new Intl.NumberFormat("pt-BR", {style:"currency", currency:"BRL"});
+const num = v => v == null ? "–" : nf.format(Math.round(v));
+const rs = v => v == null ? "–" : rf.format(v);
+const pc = v => v == null ? "–" : (v * 100).toLocaleString("pt-BR", {maximumFractionDigits: 1}) + "%";
+const dia = s => s ? new Date(s * 1000).toLocaleDateString("pt-BR") : "–";
+const br = iso => iso ? iso.split("-").reverse().slice(0, 2).join("/") : "?";
+const limpo = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const soma = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
+let D, C, P, V, porC = {}, porP = {}, porH = {}, contatos = {}, aba = "resumo", mostra = 200, filtradas = [];
+const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}};
+const O = {criadores: ["gmv30", -1], produtos: ["gmv", -1], videos: ["views", -1]};
+const corSit = {"Vendeu":"g", "Vendeu antes":"", "Posta e não vendeu":"y", "Só na vitrine":""};
+const linkC = h => `https://www.tiktok.com/@${encodeURIComponent(h)}`;
+const linkV = v => `${linkC(v.handle)}/video/${encodeURIComponent(v.id)}`;
+
+// [chave, título, período, tipo, explicação]
+const COLS = {
+  criadores: [
+    ["handle","Criador","","fixa"], ["situacao","Situação","","sit","Vendeu: teve venda nos 30 dias. Vendeu antes: só na lista do TikTok. Posta e não vendeu: tem vídeo ou live, sem venda."],
+    ["telefone","Telefone","","tel"], ["contato","Contato","","con"], ["obs","Observação","","obs"],
+    ["seguidores","Seguidores","","num"], ["vitrine","Produtos na vitrine","lista","num","Nossos anúncios que o criador pôs na vitrine"],
+    ["gmv30","Vendas R$","30 dias","rs"], ["itens30","Itens vendidos","30 dias","num"], ["pedidos30","Pedidos","30 dias","num"],
+    ["videos30","Vídeos","30 dias","num"], ["lives30","Lives","30 dias","num"], ["views30","Views","30 dias","num"], ["conversao30","Conversão","30 dias","pc","Pedidos ÷ cliques no produto"],
+    ["gmv_mil_views","R$ por mil views","30 dias","rs","Só com 1.000 views ou mais"], ["devol30","Reembolso","30 dias","pc","Itens reembolsados ÷ itens vendidos"],
+    ["comissao30","Comissão","30 dias","rs"], ["gmv","Vendas R$","lista","rs","Número da tela Gerenciar criadores; o período dela não foi confirmado"], ["itens","Itens vendidos","lista","num"], ["videos","Vídeos","lista","num"], ["amostras","Amostras","lista","num"],
+    ["cats","Do que fala","","txt"]],
+  produtos: [
+    ["titulo","Anúncio","","fixa"], ["skuTxt","SKU","","txt"], ["alTxt","Atenção","","al"],
+    ["views","Views","30 dias","num","Vezes que o produto apareceu na tela (impressões)"], ["cliques","Cliques","30 dias","num"], ["ctr","Clicou","30 dias","pc","Cliques ÷ views"],
+    ["conversao","Conversão","30 dias","pc","Pedidos ÷ cliques"], ["carrinho","No carrinho","30 dias","num"], ["itens","Itens vendidos","30 dias","num","Conta do TikTok: inclui pedido cancelado depois de pago"], ["gmv","Vendas R$","30 dias","rs","Conta do TikTok: inclui pedido cancelado depois de pago"],
+    ["gmv_ant","Vendas R$","30 dias antes","rs"], ["pct_afiliado","Por afiliado","30 dias","pc","Parte da venda que veio de criador"],
+    ["vitrines","Em vitrines","","num","Conta do TikTok. Inclui criador que não aparece em Gerenciar criadores, por isso pode passar da lista de nomes"], ["videos30","Vídeos","30 dias","num"],
+    ["topTxt","Quem mais vendeu","30 dias","top","30 dias, somando as variações. Por SKU: abra o anúncio"], ["av_pos","Avaliação positiva","4 e 5 estrelas","num"], ["av_neg","Avaliação negativa","1 e 2 estrelas","num"], ["nota","Nota","","nota"],
+    ["devolvidos","Devolvidos","30 dias","num","Unidades vendidas no período que voltaram ou foram reembolsadas (inclui em andamento)"], ["taxa_devol","% devolvido","30 dias","pc"], ["motTxt","Motivo principal","","txt"],
+    ["estoque","Estoque","GIRO","num","Soma das variações. Kit: quantos dá para montar. Traço: SKU não está no GIRO"], ["preco","Preço","TikTok","rs","Preço do anúncio, antes da promoção"], ["taxa","Comissão","%","pc","Quanto o criador ganha na colaboração aberta"], ["comissao","Comissão","30 dias","rs"]],
+  videos: [
+    ["titulo","Vídeo","","fixa"], ["handle","Criador","","cri"], ["prodTxt","Produto","","txt"], ["criado","Publicado","","dia"], ["views","Views","30 dias","num"], ["likes","Curtidas","30 dias","num"],
+    ["cliques","Cliques no produto","30 dias","num"], ["pedidos","Pedidos","30 dias","num"], ["itens","Itens","30 dias","num"], ["gmv","Vendas R$","30 dias","rs"]]
+};
+
+function preparar() {
+  C = D.criadores.filter(c => !c.nossa); P = D.produtos; V = D.videos;
+  for (const c of D.criadores) { porC[c.id] = c; porH[c.handle] = c; c.cats = c.categorias.join(", "); Object.assign(c, {telefone:"", contato:"", obs:""}, contatos[c.id] || {}); }
+  for (const p of P) { porP[p.id] = p; p.skuTxt = p.skus.join(", "); p.alTxt = p.alertas.join(", "); p.motTxt = p.motivos[0] ? p.motivos[0][0] : "";
+    const t = p.top[0] && porC[p.top[0][0]]; p.topTxt = p.top[0] ? "@" + (t ? t.handle : p.top[0][0]) : ""; p.topV = p.top[0] ? p.top[0][1] : null; }
+  for (const v of V) v.prodTxt = v.produtos.map(i => porP[i] ? porP[i].titulo : i).join(" + ");
+  const a = D.periodo_afiliados, l = D.periodo_loja;
+  $("#quando").textContent = `Lido em ${br(D.leitura)} · 30 dias da loja: ${br(l[0])} a ${br(l[1])}` + (a ? ` · 30 dias dos criadores: ${br(a[0])} a ${br(a[1])}` : "") +
+    (D.periodo_lista ? ` · "lista" = ${D.periodo_lista}` : "") + (D.vitrines_lidas < D.vitrines_total ? ` · vitrines lidas: ${num(D.vitrines_lidas)} de ${num(D.vitrines_total)}` : "");
+}
+
+const foto = p => p.img && /^https:/.test(p.img) ? `<img class="foto" loading="${aba === "resumo" ? "eager" : "lazy"}" referrerpolicy="no-referrer" alt="" src="${esc(p.img)}">` : `<span class="foto"></span>`;
+function celula(r, [k, , , tipo]) {
+  const v = r[k];
+  switch (tipo) {
+    case "num": return `<td class="n">${num(v)}</td>`;
+    case "rs": return `<td class="n">${rs(v)}</td>`;
+    case "pc": return `<td class="n">${pc(v)}</td>`;
+    case "nota": return `<td class="n">${v == null ? "–" : v.toFixed(1).replace(".", ",")}</td>`;
+    case "dia": return `<td>${dia(v)}</td>`;
+    case "sit": return `<td><span class="tag ${corSit[v]}">${esc(v)}</span></td>`;
+    case "al": return `<td>${r.alertas.map(a => `<span class="tag ${a.startsWith("Converte") ? "g" : a.startsWith("Muito") ? "y" : "r"}">${esc(a)}</span>`).join("")}</td>`;
+    case "top": return `<td>${v ? `${esc(v)} <span class="sub">${rs(r.topV)}</span>` : "–"}</td>`;
+    case "cri": return `<td>@${esc(v)}</td>`;
+    case "tel": return `<td><input data-c="telefone" value="${esc(v)}" placeholder="adicionar" aria-label="Telefone de ${esc(r.handle)}" maxlength="40"></td>`;
+    case "obs": return `<td><input class="obs" data-c="obs" value="${esc(v)}" aria-label="Observação de ${esc(r.handle)}" maxlength="500"></td>`;
+    case "con": return `<td><select data-c="contato" aria-label="Contato de ${esc(r.handle)}">${D.situacoes_contato.map(s => `<option ${s === v ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></td>`;
+    case "fixa": return aba === "criadores" ? `<td class="fixa"><b>@${esc(r.handle)}</b><br><span class="sub">${esc(r.nome)}${r.na_lista ? "" : " · fora da lista"}</span></td>`
+      : `<td class="fixa" title="${esc(v)}">${aba === "produtos" ? foto(r) : ""}${esc(v) || "(sem título)"}${aba === "produtos" && !r.ativo ? `<br><span class="sub">fora do ar</span>` : ""}</td>`;
+    default: return `<td style="max-width:230px;overflow:hidden;text-overflow:ellipsis" title="${esc(v)}">${esc(v) || "–"}</td>`;
+  }
+}
+
+function filtrar() {
+  const f = F[aba], q = limpo(f.q).replace(/^@/, "");
+  let l = aba === "criadores" ? C : aba === "produtos" ? P : V;
+  if (aba === "criadores") l = l.filter(c => (!q || limpo([c.handle, c.nome, c.telefone, c.obs].join(" ")).includes(q)) && (!f.sit || c.situacao === f.sit) && (!f.cat || c.categorias.includes(f.cat)) &&
+    (!f.con || (f.con === "com" ? c.telefone : f.con === "sem" ? !c.telefone : c.contato === f.con)) && (!f.seg || (c.seguidores || 0) >= +f.seg) && (!f.prod || c.produtos.some(p => p[0] === f.prod)));
+  if (aba === "produtos") l = l.filter(p => (!q || limpo([p.titulo, p.skuTxt, p.id].join(" ")).includes(q)) && (!f.al || p.alertas.includes(f.al)) && (f.sit !== "ativos" || p.ativo) && (f.sit !== "fora" || !p.ativo) &&
+    (!f.cria || (porC[f.cria] && porC[f.cria].produtos.some(x => x[0] === p.id))));
+  if (aba === "videos") l = l.filter(v => (!q || limpo([v.titulo, v.handle, v.prodTxt].join(" ")).includes(q)) && (!f.so || (f.so === "vendeu" ? v.gmv > 0 : !(v.gmv > 0))));
+  const [k0, s] = O[aba], k = k0 === "topTxt" ? "topV" : k0;
+  return [...l].sort((a, b) => { const x = a[k], y = b[k], vx = x == null || x === "", vy = y == null || y === ""; if (vx || vy) return vx - vy; return s * (typeof x === "string" ? x.localeCompare(y, "pt-BR") : x - y); });
+}
+
+function tabela() {
+  filtradas = filtrar();
+  const cols = COLS[aba], [k, s] = O[aba];
+  $("#mesa").innerHTML = !filtradas.length ? `<div class="vazio">Nada com esse filtro.</div>` :
+    `<table><thead><tr>${cols.map(c => `<th data-k="${c[0]}" class="${c[3] === "fixa" ? "fixa" : /num|rs|pc|nota/.test(c[3]) ? "n" : ""}" title="${esc(c[4] || "")}">${c[1]}${c[0] === k ? (s < 0 ? " ▼" : " ▲") : ""}<small>${c[2] || "&nbsp;"}</small></th>`).join("")}</tr></thead>
+    <tbody>${filtradas.slice(0, mostra).map(r => `<tr data-id="${esc(r.id)}">${cols.map(c => celula(r, c)).join("")}</tr>`).join("")}</tbody></table>` +
+    (filtradas.length > mostra ? `<button class="btn mais" id="mais">Mostrar mais (${num(filtradas.length - mostra)})</button>` : "");
+  const un = {criadores:"criadores", produtos:"anúncios", videos:"vídeos"}[aba];
+  $("#conta").textContent = `${num(filtradas.length)} ${un}`;
+  const t = aba === "criadores" ? [[num(filtradas.length), "criadores"], [num(filtradas.filter(c => c.gmv30 > 0).length), "venderam em 30 dias"], [rs(soma(filtradas, "gmv30")), "vendas em 30 dias"], [num(soma(filtradas, "itens30")), "itens vendidos"], [rs(soma(filtradas, "comissao30")), "comissão"], [num(filtradas.filter(c => c.telefone).length), "com telefone"]]
+    : aba === "produtos" ? [[num(filtradas.length), "anúncios"], [num(soma(filtradas, "views")), "views"], [pc(soma(filtradas, "cliques") ? filtradas.reduce((a, p) => a + (p.conversao || 0) * (p.cliques || 0), 0) / soma(filtradas, "cliques") : null), "conversão"], [rs(soma(filtradas, "gmv")), "vendas em 30 dias"], [`${num(soma(filtradas, "av_pos"))} / ${num(soma(filtradas, "av_neg"))}`, "avaliações boas / ruins"], [num(soma(filtradas, "devolvidos")), "unidades devolvidas"]]
+    : [[num(filtradas.length), "vídeos"], [num(soma(filtradas, "views")), "views"], [num(filtradas.filter(v => v.gmv > 0).length), "venderam"], [rs(soma(filtradas, "gmv")), "vendas"]];
+  $("#tiles").innerHTML = t.map(([a, b]) => `<div class="tile"><b>${a}</b><span>${b}</span></div>`).join("");
+}
+
+function filtros() {
+  const f = F[aba], op = (v, t, a) => `<option value="${esc(v)}" ${v === a ? "selected" : ""}>${esc(t)}</option>`;
+  const conta = {}; (aba === "criadores" ? C : P).forEach(x => (aba === "criadores" ? [x.situacao] : x.alertas).forEach(a => conta[a] = (conta[a] || 0) + 1));
+  const chips = (campo, nomes) => nomes.map(n => `<button class="chip ${f[campo] === n ? "on" : ""}" data-chip="${campo}" data-v="${esc(n)}">${esc(n)} ${num(conta[n] || 0)}</button>`).join("");
+  const preso = (campo, txt) => f[campo] ? `<button class="chip on" data-chip="${campo}" data-v="${esc(f[campo])}">${esc(txt)} ✕</button>` : "";
+  let h = `<input type="search" data-f="q" value="${esc(f.q)}" placeholder="${{criadores:"Buscar criador, telefone, observação", produtos:"Buscar SKU ou nome", videos:"Buscar vídeo, criador ou produto"}[aba]}">`;
+  if (aba === "criadores") {
+    const cats = [...new Set(C.flatMap(c => c.categorias))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    h += chips("sit", ["Vendeu", "Vendeu antes", "Posta e não vendeu", "Só na vitrine"]) +
+      `<select data-f="cat">${op("", "Todo assunto", f.cat)}${cats.map(c => op(c, c, f.cat)).join("")}</select>
+       <select data-f="con">${op("", "Todo contato", f.con)}${op("com", "Com telefone", f.con)}${op("sem", "Sem telefone", f.con)}${D.situacoes_contato.filter(Boolean).map(s => op(s, s, f.con)).join("")}</select>
+       <input type="number" min="0" step="1000" data-f="seg" value="${esc(f.seg)}" placeholder="Seguidores mín.">` + preso("prod", "Tem na vitrine: " + (porP[f.prod]?.titulo || f.prod).slice(0, 40));
+  } else if (aba === "produtos") {
+    h += `<select data-f="sit">${op("todos", "Todos", f.sit)}${op("ativos", "Ativos", f.sit)}${op("fora", "Fora do ar", f.sit)}</select>` +
+      chips("al", ["Sem estoque", "Muito clique, pouca venda", "Avaliação ruim", "Devolve muito", "Converte bem, falta vídeo"]) + preso("cria", "Na vitrine de @" + (porC[f.cria]?.handle || ""));
+  } else h += `<select data-f="so">${op("", "Todos os vídeos", f.so)}${op("vendeu", "Venderam", f.so)}${op("nao", "Não venderam", f.so)}</select>`;
+  $("#filtros").innerHTML = h + `<span class="conta" id="conta"></span>`;
+}
+function tudo() { mostra = 200; filtros(); tabela(); $("#mesa").scrollTop = 0; }
+function irPara(a) { aba = a; const r = a === "resumo"; $("#resumo").style.display = r ? "block" : "none"; for (const i of ["#tiles", "#filtros", "#mesa", "#baixar"]) $(i).style.display = r ? "none" : ""; document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.a === a)); $("#gaveta").style.display = "none"; r ? resumo() : tudo(); }
+
+// ---------------------------------------------------------------- resumo
+function resumo() {
+  const gmv = soma(P, "gmv"), ant = soma(P, "gmv_ant"), afi = soma(P, "gmv_afiliado"), cli = soma(P, "cliques"), un = soma(P, "vendidos"), dev = soma(P, "devolvidos"), var_ = ant ? gmv / ant - 1 : null;
+  const conv = cli ? P.reduce((a, p) => a + (p.conversao || 0) * (p.cliques || 0), 0) / cli : null, vend = C.filter(c => c.gmv30 > 0), seta = v => v == null ? "" : `<small class="${v >= 0 ? "sobe" : "desce"}">${v >= 0 ? "▲" : "▼"} ${pc(Math.abs(v))} contra os 30 dias antes</small>`;
+  const kpi = (t, v, s) => `<div class="kpi"><span>${t}</span><b>${v}</b>${s}</div>`, sm = t => `<small>${t}</small>`;
+  const barras = (l, k, nome, ir) => { const m = Math.max(...l.map(x => x[k])); return l.map(x => `<button class="barra" data-ir="${ir}" data-id="${esc(x.id)}" title="${esc(nome(x))}"><span class="corta">${ir === "produtos" ? foto(x) : ""}${esc(nome(x))}</span><span class="medida"><i style="width:${(x[k] / m * 70).toFixed(1)}%"></i>${rs(x[k])}</span></button>`).join(""); };
+  const linhas = (l, nome, v, ir) => l.length ? l.map(x => `<button class="linha" data-ir="${ir}" data-id="${esc(x.id)}" title="${esc(nome(x))}"><span class="corta">${ir === "produtos" ? foto(x) : ""}${esc(nome(x))}</span><span class="v">${v(x)}</span></button>`).join("") : `<div class="sub">Nenhum agora.</div>`;
+  const quadro = (t, s, h, largo) => `<section class="quadro ${largo || ""}"><h2>${t}</h2><span class="sub">${s}</span>${h}</section>`, por = k => (a, b) => (b[k] || 0) - (a[k] || 0);
+  const chamar = vend.filter(c => !c.telefone && !c.contato).sort(por("gmv30")).slice(0, 8), oferecer = P.filter(p => p.alertas.includes("Converte bem, falta vídeo") && p.estoque > 0).sort(por("gmv")).slice(0, 8);
+  const devolve = P.filter(p => p.alertas.includes("Devolve muito")).sort(por("devolvidos")).slice(0, 8), tenta = C.filter(c => c.situacao === "Posta e não vendeu" && c.views30 > 0).sort(por("views30")).slice(0, 8);
+  $("#resumo").innerHTML = `<div class="kpis">${kpi("Vendas em 30 dias", rs(gmv), seta(var_))}${kpi("Vieram de criadores", pc(gmv ? afi / gmv : null), sm(rs(afi)))}${kpi("Criadores que venderam", num(vend.length), sm(`de ${num(C.length)}`))}${kpi("Conversão", pc(conv), sm("pedidos ÷ cliques"))}${kpi("Devolvido", pc(un ? dev / un : null), sm(`${num(dev)} de ${num(un)} unidades`))}</div>
+    <div class="quadros">${quadro("Vendas por dia", "Sem pedido cancelado. O último dia é o da leitura, ainda incompleto.", `<svg id="grafico" role="img" aria-label="Vendas por dia"></svg>`, "largo")}
+    ${quadro("Criadores que mais venderam", "30 dias", barras([...vend].sort(por("gmv30")).slice(0, 10), "gmv30", c => "@" + c.handle, "criadores"))}
+    ${quadro("Anúncios que mais venderam", "30 dias, conta do TikTok", barras([...P].filter(p => p.gmv > 0).sort(por("gmv")).slice(0, 10), "gmv", p => p.titulo, "produtos"))}
+    ${quadro("Chamar primeiro", "Venderam em 30 dias e ainda estão sem telefone e sem contato", linhas(chamar, c => "@" + c.handle, c => `${rs(c.gmv30)} · ${num(c.videos30)} vídeos`, "criadores"))}
+    ${quadro("Oferecer aos criadores", "Convertem bem, têm estoque e quase não têm vídeo", linhas(oferecer, p => p.titulo, p => `${pc(p.conversao)} conversão · ${num(p.videos30)} vídeos`, "produtos"))}
+    ${quadro("Voltam muito", "10% ou mais das unidades vendidas", linhas(devolve, p => p.titulo, p => `${num(p.devolvidos)} de ${num(p.vendidos)} · ${esc(p.motTxt)}`, "produtos"))}
+    ${quadro("Têm público e não venderam", "Mais views em 30 dias, sem venda", linhas(tenta, c => "@" + c.handle, c => `${num(c.views30)} views · ${num(c.videos30)} vídeos`, "criadores"))}</div>`;
+  grafico();
+}
+function grafico() {
+  const g = $("#grafico"), d = D.dias; if (!g || !d || !d.length) return;
+  const W = g.clientWidth, H = 210, e = 62, r = 14, t = 12, b = 26, max = Math.max(...d.map(x => x[1]), 1), p10 = 10 ** Math.floor(Math.log10(max)), passo = [.25, .5, 1, 2, 2.5, 5].map(x => x * p10).find(x => max / x <= 4), topo = Math.ceil(max / passo) * passo;
+  const X = i => e + i * (W - e - r) / Math.max(d.length - 1, 1), Y = v => H - b - v / topo * (H - b - t), pts = d.map((x, i) => `${X(i).toFixed(1)},${Y(x[1]).toFixed(1)}`), cada = W < 600 ? 7 : 3; let h = "";
+  for (let v = 0; v <= topo + .01; v += passo) h += `<line x1="${e}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--ln)"/><text x="${e - 8}" y="${Y(v) + 4}" text-anchor="end">${num(v)}</text>`;
+  d.forEach((x, i) => { if (i % cada === 0) h += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${br(x[0])}</text>`; });
+  g.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  g.innerHTML = h + `<polygon points="${X(0)},${Y(0)} ${pts.join(" ")} ${X(d.length - 1)},${Y(0)}" fill="var(--acc)" opacity=".1"/><polyline points="${pts.join(" ")}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><line id="mira" y1="${t}" y2="${H - b}" stroke="var(--mut)" visibility="hidden"/><circle id="ponto" r="5" fill="var(--acc)" stroke="var(--card)" stroke-width="2" visibility="hidden"/>`;
+  g.onpointermove = ev => { const i = Math.max(0, Math.min(d.length - 1, Math.round((ev.clientX - g.getBoundingClientRect().left - e) / ((W - e - r) / Math.max(d.length - 1, 1))))), x = d[i], m = $("#mira"), p = $("#ponto"), k = $("#dica");
+    m.setAttribute("x1", X(i)); m.setAttribute("x2", X(i)); p.setAttribute("cx", X(i)); p.setAttribute("cy", Y(x[1])); m.setAttribute("visibility", "visible"); p.setAttribute("visibility", "visible");
+    k.textContent = `${br(x[0])}: ${rs(x[1])} em ${num(x[2])} pedidos`; k.style.display = "block"; k.style.left = Math.min(ev.clientX + 14, innerWidth - k.offsetWidth - 8) + "px"; k.style.top = ev.clientY - 40 + "px"; };
+  g.onpointerleave = () => { $("#dica").style.display = "none"; $("#mira").setAttribute("visibility", "hidden"); $("#ponto").setAttribute("visibility", "hidden"); };
+}
+addEventListener("resize", () => { if (D && aba === "resumo") grafico(); });
+
+const mini = (cab, linhas) => linhas.length ? `<table><thead><tr>${cab.map(c => `<th class="${c[1] || ""}">${c[0]}</th>`).join("")}</tr></thead><tbody>${linhas.join("")}</tbody></table>` : `<div class="sub">Nada aqui.</div>`;
+const tile = (a, b) => `<div class="tile"><b>${a}</b><span>${b}</span></div>`;
+function abrir(id) {
+  const g = $("#gaveta"); let h = `<button class="x" data-fecha>Fechar</button>`;
+  if (aba === "videos") { const v = V.find(x => x.id === id); window.open(linkV(v), "_blank", "noopener"); return; }
+  if (aba === "criadores") {
+    const c = porC[id], vs = V.filter(v => v.handle === c.handle).sort((a, b) => b.views - a.views), zap = c.telefone.replace(/\D/g, "");
+    h += `<h2>@${esc(c.handle)}</h2><div class="sub">${esc(c.nome)} · ${num(c.seguidores)} seguidores · ${esc(c.cats) || "sem assunto"}</div>
+      <p><a target="_blank" rel="noopener" href="${linkC(c.handle)}">Perfil no TikTok</a> · <a target="_blank" rel="noopener" href="https://affiliate.tiktok.com/affiliate/creator/detail?cid=${esc(c.id)}&shop_region=BR">Ficha na Central</a>${zap.length >= 10 ? ` · <a target="_blank" rel="noopener" href="https://wa.me/${zap.length <= 11 ? "55" + zap : zap}">WhatsApp</a>` : ""}</p>
+      <div class="tiles">${tile(rs(c.gmv30), "vendas 30 dias")}${tile(num(c.itens30), "itens 30 dias")}${tile(num(c.views30), "views 30 dias")}${tile(pc(c.conversao30), "conversão")}</div>
+      <h3>Nossos produtos na vitrine (${c.vitrine_lida ? num(c.produtos.length) : num(c.vitrine) + ", ainda não lidos"})</h3>` +
+      mini([["Anúncio"], ["SKU"], ["Vendas R$", "n"], ["Itens", "n"]], c.produtos.map(([p, gm, it]) => `<tr data-prod="${esc(p)}"><td>${esc(porP[p]?.titulo || p)}</td><td>${esc(porP[p]?.skuTxt || "–")}</td><td class="n">${rs(gm)}</td><td class="n">${num(it)}</td></tr>`)) +
+      (c.produtos.length ? `<p><button class="btn" data-vai="produtos" data-campo="cria" data-v="${esc(c.id)}">Ver estes produtos na tabela</button></p>` : "") +
+      `<h3>Vídeos em 30 dias (${num(vs.length)})</h3>` + mini([["Vídeo"], ["Publicado"], ["Views", "n"], ["Vendas R$", "n"]], vs.slice(0, 60).map(v => `<tr><td><a target="_blank" rel="noopener" href="${linkV(v)}">${esc(v.titulo) || "(sem título)"}</a></td><td>${dia(v.criado)}</td><td class="n">${num(v.views)}</td><td class="n">${rs(v.gmv)}</td></tr>`));
+  } else {
+    const p = porP[id], vs = V.filter(v => v.produtos.includes(id)).sort((a, b) => b.views - a.views), av = D.avaliacoes.filter(a => a.produto === id).sort((a, b) => a.estrelas - b.estrelas || b.quando - a.quando);
+    h += `<h2>${esc(p.titulo)}</h2><div class="sub">${esc(p.skuTxt) || "sem SKU"} · anúncio ${esc(p.id)}</div><p>${p.alertas.map(a => `<span class="tag y">${esc(a)}</span>`).join("")}</p>
+      <div class="tiles">${tile(num(p.views), "views")}${tile(pc(p.conversao), "conversão")}${tile(rs(p.gmv), "vendas 30 dias")}${tile(num(p.vitrines), "vitrines")}${tile(num(p.estoque), "estoque")}</div>
+      <h3>Quem mais vendeu cada SKU (30 dias, por criador)</h3>` + mini([["SKU"], ["Itens", "n"], ["Criadores"]], p.por_sku.map(([s, n, q]) => `<tr><td>${esc(s) || "sem SKU"}</td><td class="n">${num(n)}</td><td>${q.map(([c, , i]) => `@${esc(porC[c]?.handle || c)} (${num(i)})`).join(", ")}</td></tr>`)) +
+      `<h3>Quem mais vendeu o anúncio (30 dias)</h3>` + mini([["Criador"], ["Vendas R$", "n"], ["Itens", "n"]], p.top.map(([c, gm, it]) => `<tr data-cri="${esc(c)}"><td>@${esc(porC[c]?.handle || c)}</td><td class="n">${rs(gm)}</td><td class="n">${num(it)}</td></tr>`)) +
+      (p.na_vitrine_de.length ? `<p><button class="btn" data-vai="criadores" data-campo="prod" data-v="${esc(p.id)}">Ver os ${num(p.na_vitrine_de.length)} criadores com ele na vitrine</button></p>` : "") +
+      `<h3>Devoluções (${num(p.devolvidos)} de ${num(p.vendidos)} unidades)</h3>` + mini([["Motivo"], ["Unidades", "n"]], p.motivos.map(([m, n]) => `<tr><td>${esc(m)}</td><td class="n">${num(n)}</td></tr>`)) +
+      `<h3>Avaliações (${num(p.av_pos)} boas, ${num(p.av_neu)} médias, ${num(p.av_neg)} ruins)</h3>` + mini([["Nota"], ["Quando"], ["Variação"], ["O que disse"]], av.map(a => `<tr><td>${"★".repeat(a.estrelas)}</td><td>${dia(a.quando)}</td><td>${esc(a.variacao)}</td><td>${esc(a.texto) || "<span class=sub>sem texto</span>"}</td></tr>`)) +
+      `<h3>Vídeos em 30 dias (${num(vs.length)})</h3>` + mini([["Vídeo"], ["Criador"], ["Views", "n"], ["Vendas R$", "n"]], vs.slice(0, 60).map(v => `<tr><td><a target="_blank" rel="noopener" href="${linkV(v)}">${esc(v.titulo) || "(sem título)"}</a></td><td>@${esc(v.handle)}</td><td class="n">${num(v.views)}</td><td class="n">${rs(v.gmv)}</td></tr>`));
+  }
+  g.innerHTML = h; g.style.display = "block"; g.scrollTop = 0;
+}
+
+// ------------------------------------------------- de onde vêm os dados: o PC ou a nuvem
+let sessao = null;
+async function entrar(corpo, tipo) {
+  const r = await fetch(`${NUVEM.url}/auth/v1/token?grant_type=${tipo}`, {method:"POST", headers:{apikey: NUVEM.chave, "Content-Type":"application/json"}, body: JSON.stringify(corpo)});
+  if (!r.ok) throw new Error(r.status === 429 ? "Muitas tentativas. Espere um pouco." : "E-mail ou senha não conferem.");
+  const j = await r.json(); sessao = {t: j.access_token, r: j.refresh_token, ate: Date.now() + (j.expires_in - 60) * 1000};
+}
+async function rpc(nome, corpo) {
+  if (Date.now() > sessao.ate) await entrar({refresh_token: sessao.r}, "refresh_token");
+  const r = await fetch(`${NUVEM.url}/rest/v1/rpc/${nome}`, {method:"POST", headers:{apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`, "Content-Type":"application/json"}, body: JSON.stringify(corpo || {})});
+  const j = await r.json(); if (!r.ok) throw new Error(r.status === 403 ? "Este usuário não tem acesso ao painel." : j.message || "erro " + r.status); return j;
+}
+async function local(url, op) { const r = await fetch(url, op), j = await r.json(); if (!r.ok) throw new Error(j.erro); return j; }
+const lerDados = () => NUVEM ? rpc("painel_tiktok") : local("/tiktok/dados");
+const gravarContato = (criador, campo, valor) => NUVEM ? rpc("painel_tiktok_contato", {p_criador: criador, p_campo: campo, p_valor: valor})
+  : local("/tiktok/contato", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({criador, campo, valor})});
+function baixarCsv(nome, {colunas, linhas}) {
+  const cel = v => { const x = v == null ? "" : typeof v === "number" ? String(Math.round(v * 10000) / 10000).replace(".", ",") : String(v); return `"${x.replace(/"/g, '""')}"`; };
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + [colunas.map(c => cel(c[1])), ...linhas.map(l => colunas.map(c => cel(/^\d{15,}$/.test(l[c[0]]) ? "'" + l[c[0]] : l[c[0]])))].map(l => l.join(";")).join("\r\n")], {type:"text/csv"})); a.download = nome + ".csv"; a.click();
+}
+
+async function salvar(el) {
+  const id = el.closest("tr").dataset.id, campo = el.dataset.c, valor = el.value.trim();
+  if ((porC[id][campo] || "") === valor) return;
+  el.classList.remove("ok", "falhou");
+  try {
+    const j = await gravarContato(id, campo, valor);
+    porC[id][campo] = j[campo]; el.classList.add("ok"); el.title = "Salvo";
+  } catch (e) { el.classList.add("falhou"); el.title = "Não salvou: " + e.message; }
+}
+
+async function baixar() {
+  const fmt = {num:"#,##0", rs:'"R$" #,##0.00', pc:"0.0%", nota:"0.0"}, seguro = v => typeof v === "string" && /^[=+\-]/.test(v) ? " " + v : v;
+  const cols = COLS[aba].map(c => [c[0], c[2] ? `${c[1]} (${c[2]})` : c[1], fmt[c[3]] || null]);
+  if (aba === "criadores") cols.splice(1, 0, ["nome", "Nome", null], ["link", "Perfil", null]);
+  if (aba === "produtos") cols.push(["id", "ID do anúncio", null]);
+  if (aba === "videos") cols.push(["link", "Link", null]);
+  const linhas = filtradas.map(r => { const o = {}; for (const [k] of cols) o[k] = seguro(k === "link" ? (aba === "videos" ? linkV(r) : linkC(r.handle)) : k === "criado" ? dia(r[k]) : r[k]); return o; });
+  const abas = [{titulo: {criadores:"Criadores", produtos:"Produtos", videos:"Vídeos"}[aba], colunas: cols, linhas}];
+  if (aba === "criadores") abas.push({titulo: "Produtos na vitrine", colunas: [["h","Criador",null],["t","Anúncio",null],["s","SKU",null],["g","Vendas R$ (lista)",fmt.rs],["i","Itens (lista)",fmt.num]],
+    linhas: filtradas.flatMap(c => c.produtos.map(([p, g, i]) => ({h: c.handle, t: seguro(porP[p]?.titulo || p), s: porP[p]?.skuTxt || "", g, i})))});
+  if (aba === "produtos") abas.push({titulo: "Quem vendeu cada SKU", colunas: [["s","SKU",null],["t","Anúncio",null],["n","Itens por criadores (30 dias)",fmt.num],["a","1º criador",null],["b","2º criador",null],["c","3º criador",null]],
+    linhas: filtradas.flatMap(p => p.por_sku.map(([s, n, q]) => { const x = i => q[i] ? `${porC[q[i][0]]?.handle || q[i][0]} (${q[i][2]})` : ""; return {s, t: seguro(p.titulo), n, a: x(0), b: x(1), c: x(2)}; }))});
+  if (NUVEM) return abas.forEach(x => baixarCsv(`TikTok ${x.titulo} ${D.leitura}`, x));
+  const b = $("#baixar"); b.disabled = true;
+  try {
+    const r = await fetch("/margem/planilha", {method:"POST", body: JSON.stringify({arquivo: `TikTok ${aba} ${D.leitura}`, abas})});
+    if (!r.ok) throw new Error((await r.json()).erro);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = `TikTok ${aba} ${D.leitura}.xlsx`; a.click();
+  } catch (e) { alert("A planilha não saiu: " + e.message); }
+  b.disabled = false;
+}
+
+document.addEventListener("click", e => {
+  const t = e.target, el = s => t.closest(s);
+  if (el("#abas button")) return irPara(el("#abas button").dataset.a);
+  if (el("[data-ir]")) { const b = el("[data-ir]").dataset, id = b.id; irPara(b.ir); return abrir(id); }
+  if (el("#baixar")) return baixar();
+  if (el("#mais")) { mostra += 400; return tabela(); }
+  if (el("[data-fecha]")) return $("#gaveta").style.display = "none";
+  if (el("[data-chip]")) { const c = el("[data-chip]").dataset; F[aba][c.chip] = F[aba][c.chip] === c.v ? "" : c.v; return tudo(); }
+  if (el("[data-vai]")) { const b = el("[data-vai]").dataset; F[b.vai] = b.vai === "criadores" ? {q:"", sit:"", cat:"", con:"", seg:"", prod:""} : {q:"", al:"", sit:"todos", cria:""}; F[b.vai][b.campo] = b.v; return irPara(b.vai); }
+  if (el("#gaveta [data-prod]") && porP[el("[data-prod]").dataset.prod]) { irPara("produtos"); return abrir(el("[data-prod]").dataset.prod); }
+  if (el("#gaveta [data-cri]") && porC[el("[data-cri]").dataset.cri]) { irPara("criadores"); return abrir(el("[data-cri]").dataset.cri); }
+  if (el("th[data-k]")) { const k = el("th").dataset.k, o = O[aba]; O[aba] = [k, o[0] === k ? -o[1] : /handle|titulo|Txt$|cats|situacao|telefone|contato|obs/.test(k) && k !== "topTxt" ? 1 : -1]; return tabela(); }
+  if (el("#mesa tr[data-id]") && !el("input,select,a")) abrir(el("tr").dataset.id);
+});
+document.addEventListener("change", e => { if (e.target.dataset.c) salvar(e.target); else if (e.target.matches("select[data-f]")) { F[aba][e.target.dataset.f] = e.target.value; tudo(); } });
+let espera;
+document.addEventListener("input", e => { if (e.target.matches("input[data-f]")) { F[aba][e.target.dataset.f] = e.target.value; clearTimeout(espera); espera = setTimeout(() => { mostra = 200; tabela(); }, 200); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gaveta").style.display = "none"; if (e.key === "Enter" && e.target.dataset.c) e.target.blur(); });
+
+async function abrirPainel() {
+  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; preparar(); irPara("resumo"); }
+  catch (e) { $("#mesa").style.display = ""; $("#mesa").innerHTML = `<div class="vazio">Não abriu: ${esc(e.message)}</div>`; }
+}
+if (NUVEM) {
+  $("#margem").remove(); const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT" && x.id !== "dica" && x.id !== "gaveta"); partes.forEach(x => x.hidden = true);
+  document.body.insertAdjacentHTML("afterbegin", `<form id="entrar"><h1>Painel TikTok</h1><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required><button class="btn">Entrar</button><p role="alert"></p></form>`);
+  $("#entrar").onsubmit = async e => { e.preventDefault(); const p = $("#entrar p"), b = $("#entrar button"); p.textContent = ""; b.disabled = true;
+    try { await entrar({email: $("#em").value.trim(), password: $("#se").value}, "password"); $("#entrar").remove(); partes.forEach(x => x.hidden = false); abrirPainel(); }
+    catch (x) { p.textContent = x.message; b.disabled = false; } };
+} else abrirPainel();
+</script>
+</body>
+</html>
