@@ -481,9 +481,18 @@ async function entrar(corpo, tipo) {
   const r = await fetch(`${NUVEM.url}/auth/v1/token?grant_type=${tipo}`, {method:"POST", headers:{apikey: NUVEM.chave, "Content-Type":"application/json"}, body: JSON.stringify(corpo)});
   if (!r.ok) throw new Error(r.status === 429 ? "Muitas tentativas. Espere um pouco." : "E-mail ou senha não conferem.");
   const j = await r.json(); sessao = {t: j.access_token, r: j.refresh_token, ate: Date.now() + (j.expires_in - 60) * 1000};
+  guardada(j.refresh_token);
+}
+// O login sobrevive ao F5 (09/12/2026): fica guardada NESTE navegador só a chave de renovação, nunca a senha.
+// Ela troca a cada uso; por isso quem renova lê sempre a guardada (outra aba pode ter renovado antes).
+const CHAVE_SESSAO = "painel_tiktok_sessao";
+function guardada(v) { try { if (v === undefined) return localStorage.getItem(CHAVE_SESSAO); v ? localStorage.setItem(CHAVE_SESSAO, v) : localStorage.removeItem(CHAVE_SESSAO); } catch (e) { return null; } }
+async function sair() {
+  try { await fetch(`${NUVEM.url}/auth/v1/logout?scope=local`, {method:"POST", headers:{apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`}}); } catch (e) {}
+  guardada(null); location.reload();
 }
 async function rpc(nome, corpo) {
-  if (Date.now() > sessao.ate) await entrar({refresh_token: sessao.r}, "refresh_token");
+  if (Date.now() > sessao.ate) await entrar({refresh_token: guardada() || sessao.r}, "refresh_token");
   const r = await fetch(`${NUVEM.url}/rest/v1/rpc/${nome}`, {method:"POST", headers:{apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`, "Content-Type":"application/json"}, body: JSON.stringify(corpo || {})});
   const j = await r.json(); if (!r.ok) throw new Error(r.status === 403 ? "Este usuário não tem acesso ao painel." : j.message || "erro " + r.status); return j;
 }
@@ -561,11 +570,14 @@ async function abrirPainel() {
   catch (e) { $("#mesa").style.display = ""; $("#mesa").innerHTML = `<div class="vazio">Não abriu: ${esc(e.message)}</div>`; }
 }
 if (NUVEM) {
-  $("#margem").remove(); const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT" && x.id !== "dica" && x.id !== "gaveta"); partes.forEach(x => x.hidden = true);
+  const ms = $("#margem"); ms.textContent = "Sair"; ms.href = "#"; ms.title = "Sai do painel neste navegador"; ms.onclick = e => { e.preventDefault(); sair(); };
+  const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT" && x.id !== "dica" && x.id !== "gaveta"); partes.forEach(x => x.hidden = true);
   document.body.insertAdjacentHTML("afterbegin", `<form id="entrar"><h1>Painel TikTok</h1><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required><button class="btn">Entrar</button><p role="alert"></p></form>`);
   $("#entrar").onsubmit = async e => { e.preventDefault(); const p = $("#entrar p"), b = $("#entrar button"); p.textContent = ""; b.disabled = true;
     try { await entrar({email: $("#em").value.trim(), password: $("#se").value}, "password"); $("#entrar").remove(); partes.forEach(x => x.hidden = false); abrirPainel(); }
     catch (x) { p.textContent = x.message; b.disabled = false; } };
+  if (guardada()) { const f = $("#entrar"); f.hidden = true;
+    entrar({refresh_token: guardada()}, "refresh_token").then(() => { f.remove(); partes.forEach(x => x.hidden = false); abrirPainel(); }, () => { guardada(null); f.hidden = false; }); }
 } else abrirPainel();
 </script>
 </body>
