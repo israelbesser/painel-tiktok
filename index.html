@@ -124,7 +124,7 @@ const limpo = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLo
 const soma = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
 const div = (a, b) => b ? a / b : null;
 let D, C, P, V, porC = {}, porP = {}, porH = {}, contatos = {}, aba = "resumo", mostra = 200, filtradas = [], PER = {a: 0, b: 0}, convLoja = 0;
-const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}, casos: {q:"", st:"Em andamento"}};
+const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:"", ia:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}, casos: {q:"", st:"Em andamento"}};
 const O = {criadores: ["gmvP", -1], produtos: ["gmv", -1], videos: ["views", -1], casos: ["prazoOrd", 1]};
 const corSit = {"Vendeu":"g", "Vendeu antes":"", "Posta e não vendeu":"y", "Só na vitrine":""};
 const linkC = h => `https://www.tiktok.com/@${encodeURIComponent(h)}`;
@@ -137,7 +137,7 @@ const PERI = "no período";
 const COLS = {
   criadores: [
     ["handle","Criador","","fixa"], ["situacao","Situação","","sit","Vendeu: teve venda no período. Vendeu antes: vendeu antes do período. Posta e não vendeu: tem vídeo ou live, sem venda."],
-    ["telefone","Telefone","","tel"], ["contato","Contato","","con"], ["obs","Observação","","obs"], ["amostras","Amostras enviadas","SKU, por fora","amo","SKUs de amostra que mandamos por fora da Central. Separe por vírgula"],
+    ["telefone","Telefone","","tel"], ["contato","Contato","","con"], ["obs","Observação","","obs"], ["amostras","Amostras enviadas","SKU, por fora","amo","SKUs de amostra que mandamos por fora da Central. Separe por vírgula"], ["ia","IA?","marcado à mão","ia","O criador usa IA nos vídeos? O TikTok não informa: quem olhar os vídeos marca aqui"],
     ["seguidores","Seguidores","","num"], ["vitrine","Produtos na vitrine","lista","num","Nossos anúncios que o criador pôs na vitrine"],
     ["gmvP","Vendas R$",PERI,"rs","Pedidos pagos que vieram do criador (inclui cancelado depois de pago, como na tela do TikTok)"], ["itensP","Itens vendidos",PERI,"num"], ["comissaoPc","Comissão",PERI + ", %","pc","Comissão do criador ÷ vendas dele"],
     ["videosP","Vídeos",PERI,"num","Vídeos com views no período"], ["viewsP","Views",PERI,"num"], ["conversaoP","Conversão",PERI,"pc","Pedidos ÷ cliques no produto, nos vídeos dele"],
@@ -227,7 +227,7 @@ const ranking = l => Object.entries(agrupa(l, 1)).map(([c, rr]) => [c, rr.reduce
 
 function preparar() {
   C = D.criadores.filter(c => !c.nossa); P = D.produtos; V = D.videos;
-  for (const c of D.criadores) { porC[c.id] = c; porH[c.handle] = c; c.cats = c.categorias.join(", "); Object.assign(c, {telefone:"", contato:"", obs:"", amostras:""}, contatos[c.id] || {}); }
+  for (const c of D.criadores) { porC[c.id] = c; porH[c.handle] = c; c.cats = c.categorias.join(", "); Object.assign(c, {telefone:"", contato:"", obs:"", amostras:"", ia:""}, contatos[c.id] || {}); }
   for (const p of P) { porP[p.id] = p; p.skuTxt = p.skus.join(", "); }
   for (const v of V) v.prodTxt = v.produtos.map(i => porP[i] ? porP[i].titulo : i).join(" + ");
   const agora = Date.now() / 1000;
@@ -263,6 +263,7 @@ function celula(r, [k, , , tipo]) {
     case "tel": return `<td><input data-c="telefone" value="${esc(v)}" placeholder="adicionar" aria-label="Telefone de ${esc(r.handle)}" maxlength="40"${trava}></td>`;
     case "obs": return `<td><input class="obs" data-c="obs" value="${esc(v)}" aria-label="Observação de ${esc(r.handle)}" maxlength="500"${trava}></td>`;
     case "amo": return `<td><input class="amo" data-c="amostras" value="${esc(v)}" placeholder="SKU" aria-label="Amostras enviadas para ${esc(r.handle)}" maxlength="300"${trava}></td>`;
+    case "ia": return `<td><select data-c="ia" style="width:70px" aria-label="${esc(r.handle)} usa IA?"${trava}>${["", "Sim", "Não"].map(s => `<option ${s === v ? "selected" : ""}>${s}</option>`).join("")}</select></td>`;
     case "con": return `<td><select data-c="contato" aria-label="Contato de ${esc(r.handle)}"${trava}>${D.situacoes_contato.map(s => `<option ${s === v ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></td>`;
     case "fixa": return aba === "criadores" ? `<td class="fixa"><b>@${esc(r.handle)}</b><br><span class="sub">${esc(r.nome)}${r.na_lista ? "" : (r.nome ? " · " : "") + "fora da lista"}</span></td>`
       : `<td class="fixa" title="${esc(v)}">${aba === "produtos" || aba === "casos" ? foto(r) : ""}${esc(v) || "(sem título)"}${aba === "produtos" && !r.ativo ? `<br><span class="sub">fora do ar</span>` : ""}</td>`;
@@ -274,7 +275,7 @@ function filtrar() {
   const f = F[aba], q = limpo(f.q).replace(/^@/, "");
   let l = aba === "criadores" ? C : aba === "produtos" ? P : aba === "videos" ? V.filter(v => v.noPeriodo) : D.casos;
   if (aba === "criadores") l = l.filter(c => (!q || limpo([c.handle, c.nome, c.telefone, c.obs, c.amostras].join(" ")).includes(q)) && (!f.sit || c.situacao === f.sit) && (!f.cat || c.categorias.includes(f.cat)) &&
-    (!f.con || (f.con === "com" ? c.telefone : f.con === "sem" ? !c.telefone : f.con === "amo" ? c.amostras : c.contato === f.con)) && (!f.seg || (c.seguidores || 0) >= +f.seg) && (!f.prod || c.produtos.some(p => p[0] === f.prod)));
+    (!f.con || (f.con === "com" ? c.telefone : f.con === "sem" ? !c.telefone : f.con === "amo" ? c.amostras : c.contato === f.con)) && (!f.ia || (f.ia === "?" ? !c.ia : c.ia === f.ia)) && (!f.seg || (c.seguidores || 0) >= +f.seg) && (!f.prod || c.produtos.some(p => p[0] === f.prod)));
   if (aba === "produtos") l = l.filter(p => (!q || limpo([p.titulo, p.skuTxt, p.id].join(" ")).includes(q)) && (!f.al || p.alertas.includes(f.al)) && (f.sit !== "ativos" || p.ativo) && (f.sit !== "fora" || !p.ativo) &&
     (!f.cria || (porC[f.cria] && porC[f.cria].produtos.some(x => x[0] === p.id))));
   if (aba === "videos") l = l.filter(v => (!q || limpo([v.titulo, v.handle, v.prodTxt].join(" ")).includes(q)) && (!f.so || (f.so === "vendeu" ? v.gmv > 0 : !(v.gmv > 0))));
@@ -313,6 +314,7 @@ function filtros() {
     h += chips("sit", ["Vendeu", "Vendeu antes", "Posta e não vendeu", "Só na vitrine"]) +
       `<select data-f="cat">${op("", "Todo assunto", f.cat)}${cats.map(c => op(c, c, f.cat)).join("")}</select>
        <select data-f="con">${op("", "Todo contato", f.con)}${op("com", "Com telefone", f.con)}${op("sem", "Sem telefone", f.con)}${op("amo", "Com amostra enviada", f.con)}${D.situacoes_contato.filter(Boolean).map(s => op(s, s, f.con)).join("")}</select>
+       <select data-f="ia">${op("", "IA: todos", f.ia)}${op("Sim", "Usa IA", f.ia)}${op("Não", "Não usa IA", f.ia)}${op("?", "IA não marcado", f.ia)}</select>
        <input type="number" min="0" step="1000" data-f="seg" value="${esc(f.seg)}" placeholder="Seguidores mín.">` + preso("prod", "Tem na vitrine: " + (porP[f.prod]?.titulo || f.prod).slice(0, 40));
   } else if (aba === "produtos") {
     h += `<select data-f="sit">${op("todos", "Todos", f.sit)}${op("ativos", "Ativos", f.sit)}${op("fora", "Fora do ar", f.sit)}</select>` +
@@ -477,10 +479,10 @@ document.addEventListener("click", e => {
   if (el("#mais")) { mostra += 400; return tabela(); }
   if (el("[data-fecha]")) return $("#gaveta").style.display = "none";
   if (el("[data-chip]")) { const c = el("[data-chip]").dataset; F[aba][c.chip] = F[aba][c.chip] === c.v && aba !== "casos" ? "" : c.v; return tudo(); }
-  if (el("[data-vai]")) { const b = el("[data-vai]").dataset; F[b.vai] = b.vai === "criadores" ? {q:"", sit:"", cat:"", con:"", seg:"", prod:""} : {q:"", al:"", sit:"todos", cria:""}; F[b.vai][b.campo] = b.v; return irPara(b.vai); }
+  if (el("[data-vai]")) { const b = el("[data-vai]").dataset; F[b.vai] = b.vai === "criadores" ? {q:"", sit:"", cat:"", con:"", seg:"", prod:"", ia:""} : {q:"", al:"", sit:"todos", cria:""}; F[b.vai][b.campo] = b.v; return irPara(b.vai); }
   if (el("#gaveta [data-prod]") && porP[el("[data-prod]").dataset.prod]) { irPara("produtos"); return abrir(el("[data-prod]").dataset.prod); }
   if (el("#gaveta [data-cri]") && porC[el("[data-cri]").dataset.cri]) { irPara("criadores"); return abrir(el("[data-cri]").dataset.cri); }
-  if (el("th[data-k]")) { const k = el("th").dataset.k, o = O[aba]; O[aba] = [k, o[0] === k ? -o[1] : /handle|titulo|Txt$|cats|situacao|telefone|contato|obs|amostras|produto|status|tipo|motivo|acao|pedido|prazoOrd/.test(k) && k !== "topTxt" ? 1 : -1]; return tabela(); }
+  if (el("th[data-k]")) { const k = el("th").dataset.k, o = O[aba]; O[aba] = [k, o[0] === k ? -o[1] : /handle|titulo|Txt$|cats|situacao|telefone|contato|obs|amostras|ia|produto|status|tipo|motivo|acao|pedido|prazoOrd/.test(k) && k !== "topTxt" ? 1 : -1]; return tabela(); }
   if (el("#mesa tr[data-id]") && !el("input,select,a")) abrir(el("tr").dataset.id);
 });
 document.addEventListener("change", e => {
