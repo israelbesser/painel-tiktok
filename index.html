@@ -123,7 +123,7 @@ const brAno = iso => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "?"
 const limpo = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const soma = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
 const div = (a, b) => b ? a / b : null;
-let ANU = {}, EDITA = true, PAUSA = true, vigiando = null;
+let ANU = {}, EDITA = true, PAUSA = true, FIN = true, vigiando = null;
 let D, C, P, V, porC = {}, porP = {}, porH = {}, contatos = {}, aba = "resumo", mostra = 200, filtradas = [], PER = {a: 0, b: 0}, convLoja = 0;
 const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:"", ia:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}, casos: {q:"", st:"Em andamento"}};
 const O = {criadores: ["gmvP", -1], produtos: ["gmv", -1], videos: ["views", -1], casos: ["prazoOrd", 1]};
@@ -387,7 +387,7 @@ function tudo() { mostra = 200; filtros(); tabela(); $("#mesa").scrollTop = 0; }
 function irPara(a) { aba = a; const r = a === "resumo"; $("#resumo").style.display = r ? "block" : "none"; for (const i of ["#tiles", "#filtros", "#mesa", "#baixar"]) $(i).style.display = r ? "none" : ""; document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.a === a)); $("#gaveta").style.display = "none"; r ? resumo() : tudo(); }
 
 // ---------------------------------------------------------------- resumo
-function somaLoja(a, b) { const s = [0, 0, 0, 0, 0, 0]; for (let i = Math.max(a, 0); i <= b; i++) D.loja[i].forEach((v, k) => s[k] += v); return s; }
+function somaLoja(a, b) { const s = [0, 0, 0, 0, 0, 0]; if (!FIN) return s; for (let i = Math.max(a, 0); i <= b; i++) D.loja[i].forEach((v, k) => s[k] += v); return s; }
 function resumo() {
   const {a, b} = PER, n = b - a + 1, L = somaLoja(a, b), A = a - n >= 0 ? somaLoja(a - n, a - 1) : null;
   const var_ = A && A[0] ? L[0] / A[0] - 1 : null, mc = div(L[3], L[4]), mcAnt = A ? div(A[3], A[4]) : null;
@@ -401,10 +401,10 @@ function resumo() {
   const chamar = vend.filter(c => !c.telefone && !c.contato && editavel(c)).sort(por("gmvP")).slice(0, 8), oferecer = P.filter(p => p.alertas.includes("Converte bem, falta vídeo") && p.estoque > 0).sort(por("gmv")).slice(0, 8);
   const devolve = P.filter(p => p.alertas.includes("Devolve muito")).sort(por("devolvidos")).slice(0, 8), tenta = C.filter(c => c.situacao === "Posta e não vendeu" && c.viewsP > 0).sort(por("viewsP")).slice(0, 8);
   const urgente = D.casos.filter(x => x.nossa).sort((x, y) => x.prazoOrd - y.prazoOrd);
-  $("#resumo").innerHTML = `<div class="kpis">${kpi("Vendas no período", rs(L[0]), seta(var_), "Sem pedido cancelado")}${kpi("Margem", pc(mc), sm(mcAnt == null ? "na conta da precificação" : `${pc(mcAnt)} nos ${txt}`), "MC: preço − custo da precificação − comissão da faixa − taxa por item. Só itens com custo (" + pc(div(L[4], L[0])) + " das vendas)" + (L[5] > 0 ? ". Em " + pc(div(L[5], L[4])) + " delas o custo é o de hoje, não o da época da venda" : ""))}
-    ${kpi("Vieram de criadores", pc(div(afi, gTT)), sm(rs(afi) + " (conta do TikTok)"))}${kpi("Criadores que venderam", num(vend.length), sm(`de ${num(C.length)}`))}${kpi("Conversão", pc(div(soma(P, "pedidos"), cli)), sm("pedidos ÷ cliques"))}${kpi("Devolvido", pc(div(dev, un)), sm(`${num(dev)} de ${num(un)} unidades`))}</div>
+  $("#resumo").innerHTML = `<div class="kpis">${!FIN ? "" : kpi("Vendas no período", rs(L[0]), seta(var_), "Sem pedido cancelado")}${!FIN ? "" : kpi("Margem", pc(mc), sm(mcAnt == null ? "na conta da precificação" : `${pc(mcAnt)} nos ${txt}`), "MC: preço − custo da precificação − comissão da faixa − taxa por item. Só itens com custo (" + pc(div(L[4], L[0])) + " das vendas)" + (L[5] > 0 ? ". Em " + pc(div(L[5], L[4])) + " delas o custo é o de hoje, não o da época da venda" : ""))}
+    ${!FIN ? "" : kpi("Vieram de criadores", pc(div(afi, gTT)), sm(rs(afi) + " (conta do TikTok)"))}${kpi("Criadores que venderam", num(vend.length), sm(`de ${num(C.length)}`))}${kpi("Conversão", pc(div(soma(P, "pedidos"), cli)), sm("pedidos ÷ cliques"))}${kpi("Devolvido", pc(div(dev, un)), sm(`${num(dev)} de ${num(un)} unidades`))}</div>
     <div class="quadros">${urgente.length ? quadro("Devoluções esperando a nossa resposta", "Se o prazo passar, o TikTok decide a favor do comprador", linhas(urgente.slice(0, 6), x => x.produto || x.skuTxt, x => `${esc(x.acao)} · <span class="prazo ${x.restam < 86400 ? "r" : "y"}">${falta(x)}</span>`, "casos"), "largo alerta") : ""}
-    ${quadro("Vendas e margem por dia", "Sem pedido cancelado. Margem na conta da precificação, só itens com custo.", `<svg id="grafico" role="img" aria-label="Vendas e margem por dia"></svg><div class="legenda"><span><i style="background:var(--acc)"></i>Vendas R$</span><span><i style="background:var(--mc)"></i>Margem %</span></div>`, "largo")}
+    ${!FIN ? "" : quadro("Vendas e margem por dia", "Sem pedido cancelado. Margem na conta da precificação, só itens com custo.", `<svg id="grafico" role="img" aria-label="Vendas e margem por dia"></svg><div class="legenda"><span><i style="background:var(--acc)"></i>Vendas R$</span><span><i style="background:var(--mc)"></i>Margem %</span></div>`, "largo")}
     ${quadro("Criadores que mais venderam", PERI, barras([...vend].sort(por("gmvP")).slice(0, 10), "gmvP", c => "@" + c.handle, "criadores"))}
     ${quadro("Anúncios que mais venderam", PERI + ", sem cancelado", barras([...P].filter(p => p.gmv > 0).sort(por("gmv")).slice(0, 10), "gmv", p => p.titulo, "produtos"))}
     ${quadro("Chamar primeiro", "Venderam no período e ainda estão sem telefone e sem contato", linhas(chamar, c => "@" + c.handle, c => `${rs(c.gmvP)} · ${num(c.videosP)} vídeos`, "criadores"))}
@@ -566,7 +566,7 @@ document.addEventListener("input", e => { if (e.target.matches("input[data-f]"))
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gaveta").style.display = "none"; if (e.key === "Enter" && e.target.dataset.c) e.target.blur(); });
 
 async function abrirPainel() {
-  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; PAUSA = j.pausa !== false; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(esperando)) vigiar(); }
+  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; PAUSA = j.pausa !== false; FIN = j.financeiro !== false && !!j.painel.loja; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(esperando)) vigiar(); }
   catch (e) { $("#mesa").style.display = ""; $("#mesa").innerHTML = `<div class="vazio">Não abriu: ${esc(e.message)}</div>`; }
 }
 if (NUVEM) {
