@@ -123,7 +123,7 @@ const brAno = iso => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "?"
 const limpo = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const soma = (l, k) => l.reduce((a, x) => a + (x[k] || 0), 0);
 const div = (a, b) => b ? a / b : null;
-let ANU = {}, EDITA = true, vigiando = null;
+let ANU = {}, EDITA = true, PAUSA = true, vigiando = null;
 let D, C, P, V, porC = {}, porP = {}, porH = {}, contatos = {}, aba = "resumo", mostra = 200, filtradas = [], PER = {a: 0, b: 0}, convLoja = 0;
 const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:"", ia:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}, casos: {q:"", st:"Em andamento"}};
 const O = {criadores: ["gmvP", -1], produtos: ["gmv", -1], videos: ["views", -1], casos: ["prazoOrd", 1]};
@@ -298,12 +298,12 @@ function noAr(r) {
 function celAnuncio(r) {
   const a = ANU[r.id], quem = a ? esc(String(a.pedido_por).split("@")[0]) : "", hora = s => s ? new Date(s).toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"}) : "";
   if (a && esperando(a)) return `<td><span class="tag y">${a.acao === "pausar" ? "Pausando" : "Reativando"}…</span><br><span class="sub">pedido por ${quem}</span></td>`;
-  const ar = noAr(r), trava = EDITA ? "" : ` disabled title="Este usuário só pode ver"`;
+  const ar = noAr(r);
   const nota = !a ? "" : venceu(a) ? `<br><span class="sub" style="color:var(--red)" title="O robô não executou o pedido em 15 minutos. Nada foi mudado no TikTok">não deu: o robô não respondeu. Peça de novo</span>`
     : a.situacao === "falhou" ? `<br><span class="sub" style="color:var(--red)" title="${esc(a.detalhe)}">não deu: ${esc(String(a.detalhe || "").slice(0, 60))}</span>`
     : `<br><span class="sub" title="${esc(a.detalhe || "")}">${a.situacao === "nada a fazer" ? esc(a.detalhe || "") : (a.acao === "pausar" ? "pausado" : "reativado") + " por " + quem} · ${hora(a.feito_em)}</span>`;
   if (emAnalise(r)) return `<td style="white-space:nowrap"><span class="tag y" title="O TikTok está analisando o anúncio antes de pôr de volta no ar">Em análise</span>${nota}</td>`;
-  return `<td style="white-space:nowrap"><span class="tag ${ar ? "g" : "r"}">${ar ? "No ar" : "Fora"}</span> <button class="btn" style="padding:3px 9px;font-size:12px" data-anu="${ar ? "pausar" : "reativar"}"${trava}>${ar ? "Pausar" : "Reativar"}</button>${nota}</td>`;
+  return `<td style="white-space:nowrap"><span class="tag ${ar ? "g" : "r"}">${ar ? "No ar" : "Fora"}</span> ${PAUSA ? `<button class="btn" style="padding:3px 9px;font-size:12px" data-anu="${ar ? "pausar" : "reativar"}">${ar ? "Pausar" : "Reativar"}</button>` : ""}${nota}</td>`;
 }
 async function pedirAnuncio(id, acao) {
   const p = porP[id], nome = p ? `"${p.titulo}" (${p.skuTxt})` : id;
@@ -566,7 +566,7 @@ document.addEventListener("input", e => { if (e.target.matches("input[data-f]"))
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gaveta").style.display = "none"; if (e.key === "Enter" && e.target.dataset.c) e.target.blur(); });
 
 async function abrirPainel() {
-  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(esperando)) vigiar(); }
+  try { const j = await lerDados(); D = j.painel; contatos = j.contatos; EDITA = j.edita !== false; PAUSA = j.pausa !== false; try { await lerAnuncios(); } catch (e) {} preparar(); escrever(); atalho("30"); irPara("resumo"); if (Object.values(ANU).some(esperando)) vigiar(); }
   catch (e) { $("#mesa").style.display = ""; $("#mesa").innerHTML = `<div class="vazio">Não abriu: ${esc(e.message)}</div>`; }
 }
 if (NUVEM) {
