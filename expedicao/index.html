@@ -71,6 +71,8 @@ const LOJA = {"dymus": "Shopee", "ferramentas": "Dymus Ferramentas", "tuki": "Me
 const canal = r => (LOJA[r.loja] || r.canal || "") + (r.modalidade && r.modalidade !== "Normal" ? " " + r.modalidade : "");
 
 let D = null, aba = "cancelado", falha = "";
+const daHash = () => { const h = location.hash.slice(1); if (["cancelado", "duplicado", "erro", "reimpressao", "atrasado"].includes(h)) aba = h; };
+daHash(); addEventListener("hashchange", () => { daHash(); desenhar(); });
 const ABAS = [
   ["cancelado", "Cancelados bipados", "ruim", "Pedido que já estava CANCELADO quando foi bipado. O produto tem de voltar ao estoque."],
   ["duplicado", "Bipados de novo", "atencao", "Pedido bipado mais de uma vez: a etiqueta já tinha saído (hoje ou em outro dia) ou já estava na fila."],
@@ -155,7 +157,7 @@ async function ler() {
   desenhar();
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("#abas button"); if (b) { aba = b.dataset.a; return desenhar(); }
+  const b = e.target.closest("#abas button"); if (b) { aba = b.dataset.a; history.replaceState(null, "", "#" + aba); return desenhar(); }
   if (e.target.id === "hoje") { pedido = null; return ler(); }
   if (e.target.id === "baixar" && D) return baixar();
 });
