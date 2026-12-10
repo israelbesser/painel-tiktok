@@ -165,7 +165,7 @@ $("#dia").addEventListener("change", e => { pedido = e.target.value || null; ler
 $("#busca").addEventListener("input", desenhar);
 function abrir() { ler(); setInterval(() => { if (!pedido && !document.hidden) ler(); }, 60000); }
 if (NUVEM) {
-  const s = $("#saida"); s.textContent = "Sair"; s.href = "#"; s.onclick = e => { e.preventDefault(); sair(); };
+  const s = $("#saida"); s.href = "monitor/"; s.insertAdjacentHTML("afterend", `<a class="btn" id="sair" href="#">Sair</a>`); $("#sair").onclick = e => { e.preventDefault(); sair(); };
   const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT"); partes.forEach(x => x.hidden = true);
   document.body.insertAdjacentHTML("afterbegin", `<form id="entrar"><h1>Expedição · detalhe</h1><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required><button>Entrar</button><p role="alert"></p></form>`);
   const dentro = () => { $("#entrar").remove(); partes.forEach(x => x.hidden = false); abrir(); };
