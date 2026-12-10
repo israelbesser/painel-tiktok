@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Expedição — monitor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--fundo:#0d1117;--card:#161c26;--borda:#263041;--texto:#e8edf4;--fraco:#8b98ab;--verde:#3ecf8e;--ambar:#f5b041;
+--vermelho:#ff5d5d;--azul:#5aa9ff;--trilho:#232c3a}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:min(1vw,1.72vh)}
+html,body{height:100%}
+body{background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,Arial,sans-serif;overflow:hidden;
+display:flex;flex-direction:column;padding:1.1rem 1.4rem;gap:1rem;font-size:1rem}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:1.5rem}
+header h1{font-size:2rem;font-weight:700;letter-spacing:.06em}
+header .data{color:var(--fraco);font-size:1.3rem}
+header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
+#aviso{display:none;background:var(--vermelho);color:#1a0505;font-weight:700;padding:.5rem 1rem;border-radius:.5rem;font-size:1.2rem}
+.kpis{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:1rem}
+.kpi{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.7rem 1.3rem;display:flex;align-items:baseline;gap:1rem}
+.kpi b{font-size:3.8rem;line-height:1;font-weight:800}
+.kpi span{color:var(--fraco);font-size:1.15rem;line-height:1.25}
+.kpi.falta b{color:var(--ambar)}.kpi.zero b{color:var(--verde)}.kpi.feito b{color:var(--verde)}
+.kpi small{display:block;color:var(--vermelho);font-weight:700;font-size:1.1rem}
+.grupos{flex:2;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1rem;min-height:0}
+.g{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.8rem 1.3rem;display:flex;flex-direction:column;justify-content:space-between;gap:.4rem;min-height:0;overflow:hidden}
+.g.atraso{border-color:var(--vermelho)}.g.ok{border-color:#1f6f4d}
+.g .topo{display:flex;align-items:center;gap:.7rem}
+.g h2{font-size:1.45rem;font-weight:700;white-space:nowrap}
+.g .corte{margin-left:auto;color:var(--fraco);font-size:1rem;text-align:right;white-space:nowrap}
+.g .corte b{color:var(--texto);font-weight:600}
+.g .meio{display:flex;align-items:center;gap:1rem}
+.g .falta{font-size:3.6rem;font-weight:800;line-height:1;color:var(--ambar)}
+.g.ok .falta{color:var(--verde)}.g.atraso .falta{color:var(--vermelho)}
+.g .rot{color:var(--fraco);font-size:1.05rem;line-height:1.3}
+.g .lado{margin-left:auto;text-align:right;font-size:1.05rem;line-height:1.3;white-space:nowrap}
+.g .lado b{font-size:1.5rem}.g .f{color:var(--fraco)}
+.tag{background:var(--vermelho);color:#1a0505;font-weight:800;border-radius:.4rem;padding:.1rem .6rem;font-size:.95rem;white-space:nowrap}
+.barra{height:.9rem;background:var(--trilho);border-radius:.5rem;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--verde);border-radius:.5rem;transition:width .6s}
+.g .pe{display:flex;justify-content:space-between;color:var(--fraco);font-size:1rem}
+.g .pe .tempo{color:var(--texto);font-weight:600}.g .pe .tempo.tarde{color:var(--vermelho)}
+.baixo{flex:1;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:1rem;min-height:0}
+.painel{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.9rem 1.2rem;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.painel h3{font-size:1.05rem;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.6rem}
+.horas{flex:1;display:flex;align-items:flex-end;gap:.5rem;min-height:0}
+.horas .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:.25rem}
+.horas .col i{display:block;width:100%;background:var(--azul);border-radius:.3rem .3rem 0 0;min-height:1px}
+.horas .col.agora i{background:var(--verde)}
+.horas .col b{font-size:.95rem;font-weight:600}.horas .col span{font-size:.85rem;color:var(--fraco)}
+table{width:100%;border-collapse:collapse;font-size:.98rem}
+td{padding:.2rem 0;border-bottom:1px solid var(--trilho)}td.n{text-align:right;font-weight:700}
+td.f{color:var(--fraco)}
+a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:hover{color:var(--azul)}
+#detalhe{color:var(--azul);font-size:1.1rem;text-decoration:none;border:1px solid var(--borda);border-radius:.5rem;padding:.3rem .8rem}
+#entrar{margin:12vh auto;width:min(340px,92vw);background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:26px;font-size:15px}
+#entrar h1{font-size:20px;margin-bottom:6px}#entrar label{display:block;margin:12px 0 4px;color:var(--fraco)}
+#entrar input{width:100%;padding:9px 11px;border:1px solid var(--borda);border-radius:8px;background:var(--fundo);color:var(--texto);font:inherit}
+#entrar button{width:100%;margin-top:18px;background:var(--azul);color:#06121f;border:0;padding:10px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}#entrar p{color:var(--vermelho);min-height:20px;margin:10px 0 0}
+.rodape{display:flex;gap:2rem;color:var(--fraco);font-size:.9rem}
+.rodape .velho{color:var(--vermelho);font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>EXPEDIÇÃO</h1><span class="data" id="data"></span><span id="aviso"></span><a id="detalhe" href="/expedicao/detalhe" hidden>ver detalhe ›</a>
+  <span class="relogio num" id="relogio">--:--</span>
+</header>
+<section class="kpis" id="kpis"></section>
+<section class="grupos" id="grupos"></section>
+<section class="baixo">
+  <div class="painel"><h3>Etiquetas impressas por hora</h3><div class="horas" id="horas"></div></div>
+  <div class="painel"><h3>Hoje na bancada</h3><table id="bancada"></table></div>
+  <div class="painel"><h3>O que mais falta separar</h3><table id="itens"></table></div>
+</section>
+<div class="rodape" id="rodape"></div>
+<script>
+/* A tela do monitor da expedição. Só LÊ: no PC do escritório pergunta ao painel local; nas máquinas da expedição
+   pergunta direto ao banco (uma função só, com o acesso de leitura que o gerador põe em ACESSO). */
+const ACESSO = /*ACESSO*/null/*FIM*/;
+const NUVEM = {"url": "https://suqpcevkuvpgjlmogjmw.supabase.co", "chave": "sb_publishable_CJErQAQJe5rwzUdmEvATfQ_ncQA9zbI"}; // a versão hospedada (com login, para o Israel) troca por {url, chave}
+const A_CADA = 30000;
+const DETALHE = NUVEM ? "../" : "/expedicao/detalhe";      // na TV da expedição (ACESSO) a tela é só informativa
+const vai = (aba, dentro) => ACESSO ? dentro : `<a href="${DETALHE}#${aba}" title="Ver quais são">${dentro}</a>`;
+let dados = null, lidoEm = 0, desvio = 0, falha = "";
+const $ = id => document.getElementById(id);
+const n = v => Number(v || 0).toLocaleString("pt-BR");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+async function buscar() {
+  try {
+    let r;
+    if (ACESSO) {
+      r = await fetch(ACESSO.endereco + "/rest/v1/rpc/expedicao_monitor", {method: "POST",
+        headers: {"apikey": ACESSO.chave, "Authorization": "Bearer " + ACESSO.chave, "Content-Type": "application/json"},
+        body: JSON.stringify({p_token: ACESSO.acesso})});
+    } else if (NUVEM) {
+      if (Date.now() > sessao.ate) await entrar({refresh_token: guardada() || sessao.r}, "refresh_token");
+      r = await fetch(NUVEM.url + "/rest/v1/rpc/painel_expedicao_monitor", {method: "POST",
+        headers: {"apikey": NUVEM.chave, "Authorization": "Bearer " + sessao.t, "Content-Type": "application/json"}, body: "{}"});
+      if (r.status === 403) throw new Error("este usuário não tem acesso a este painel");
+    } else {
+      r = await fetch("/expedicao/dados", {cache: "no-store"});
+    }
+    if (!r.ok) throw new Error("o banco respondeu " + r.status);
+    const d = await r.json();
+    if (!d || !d.grupos) throw new Error(d && d.erro ? d.erro : "resposta sem dados");
+    dados = d; lidoEm = Date.now(); desvio = new Date(d.agora).getTime() - lidoEm; falha = "";
+  } catch (e) { falha = String(e.message || e); }
+  desenhar();
+}
+
+function agora() { return new Date(Date.now() + desvio); }
+function horaBR(d) { return d.toLocaleTimeString("pt-BR", {timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"}); }
+function minutosAte(hhmm) {            // minutos de agora (Brasília) até HH:MM de hoje
+  const [h, m] = horaBR(agora()).split(":").map(Number), [H, M] = hhmm.split(":").map(Number);
+  return (H * 60 + M) - (h * 60 + m);
+}
+function duracao(min) { min = Math.abs(min); const h = Math.floor(min / 60), m = min % 60; return h ? h + "h" + String(m).padStart(2, "0") : m + " min"; }
+function haQuanto(iso) { if (!iso) return null; return Math.round((agora() - new Date(iso)) / 60000); }
+
+function desenhar() {
+  const a = agora();
+  $("relogio").textContent = horaBR(a);
+  $("data").textContent = a.toLocaleDateString("pt-BR", {timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "long"});
+  const parado = dados ? (Date.now() - lidoEm) / 1000 : 0;
+  const av = $("aviso");
+  if (!dados) { av.style.display = "inline-block"; av.textContent = falha ? "SEM LIGAÇÃO COM O BANCO: " + falha : "carregando…"; return; }
+  if (falha && parado > 120) { av.style.display = "inline-block"; av.textContent = "SEM LIGAÇÃO COM O BANCO há " + duracao(Math.round(parado / 60)) + " — números parados"; }
+  else av.style.display = "none";
+
+  const G = dados.grupos.map(g => ({...g, falta: g.atrasado + g.vence_hoje + g.lote, amanha: g.depois + g.programado}));
+  const falta = G.reduce((s, g) => s + g.falta, 0), feito = G.reduce((s, g) => s + g.feito, 0);
+  const atras = G.reduce((s, g) => s + g.atrasado, 0), b = dados.bips || {};
+  const ritmo = b.ultima_hora || 0, ritmo15 = (b.ultimos_15 || 0) * 4;
+  $("kpis").innerHTML =
+    `<div class="kpi ${falta ? "falta" : "zero"}"><b class="num">${n(falta)}</b><span>pedidos faltam<br>para sair hoje${atras ? `<small>${vai("atrasado", n(atras) + " com o prazo vencido")}</small>` : ""}</span></div>` +
+    `<div class="kpi feito"><b class="num">${n(feito)}</b><span>etiquetas<br>impressas hoje</span></div>` +
+    `<div class="kpi"><b class="num">${n(ritmo)}</b><span>na última hora<br>(${n(ritmo15)}/h nos últimos 15 min)</span></div>`;
+
+  $("grupos").innerHTML = G.map(g => {
+    const total = g.feito + g.falta, pct = total ? Math.round(g.feito / total * 100) : 0;
+    const semCorte = g.pedido_ate >= "23:59";          // TikTok: não tem corte, o pago hoje sai hoje
+    const m = minutosAte(g.coleta || g.pedido_ate), antesDoCorte = semCorte || minutosAte(g.pedido_ate) > 0;
+    let tempo, tarde = false;
+    if (semCorte) tempo = g.falta ? "sai hoje" : (total ? "em dia ✓" : "sem pedidos hoje");
+    else if (!g.falta && !antesDoCorte) tempo = total ? "concluído ✓" : "sem pedidos hoje";
+    else if (m > 0) tempo = "coleta em " + duracao(m);
+    else if (g.falta) { tempo = "coleta passou há " + duracao(m); tarde = true; }
+    else tempo = "em dia";
+    const cls = g.atrasado || tarde ? "atraso" : (!g.falta && total && (semCorte || !antesDoCorte) ? "ok" : "");
+    const corte = semCorte ? "sem corte · sai no dia" : `pago até <b>${g.pedido_ate}</b>${g.coleta ? ` · coleta <b>${g.coleta}</b>` : ""}`;
+    return `<div class="g ${cls}">
+      <div class="topo"><h2>${esc(g.rotulo)}</h2>${g.atrasado ? `<span class="tag">${n(g.atrasado)} atrasado${g.atrasado > 1 ? "s" : ""}</span>` : ""}<div class="corte">${corte}</div></div>
+      <div class="meio"><div class="falta num">${n(g.falta)}</div><div class="rot">faltam${g.unidades_falta > g.falta ? `<br>${n(g.unidades_falta)} peças` : ""}</div>
+        <div class="lado"><b class="num">${n(g.feito)}</b> feitos<br><span class="f">${n(g.depois)} para amanhã</span>${g.programado ? `<br><span class="f">${n(g.programado)} com data futura</span>` : ""}</div></div>
+      <div class="barra"><i style="width:${pct}%"></i></div>
+      <div class="pe"><span>${pct}% do dia</span><span class="tempo ${tarde ? "tarde" : ""}">${tempo}</span></div></div>`;
+  }).join("");
+
+  const porHora = {}; (dados.por_hora || []).forEach(x => porHora[x.h] = (porHora[x.h] || 0) + x.n);
+  const hAgora = Number(horaBR(a).slice(0, 2)), hs = Object.keys(porHora).map(Number);
+  const de = Math.min(7, ...hs), ate = Math.max(17, Math.min(hAgora, 19), ...hs), topo = Math.max(1, ...Object.values(porHora));
+  let cols = "";
+  for (let h = de; h <= ate; h++) { const v = porHora[h] || 0;
+    cols += `<div class="col ${h === hAgora ? "agora" : ""}"><b class="num">${v || ""}</b><i style="height:${Math.round(v / topo * 78)}%"></i><span>${h}h</span></div>`; }
+  $("horas").innerHTML = cols;
+
+  const maq = (dados.maquinas || []).map(m => `<tr><td>${esc(m.nome)}</td><td class="n num">${n(m.hoje)}</td><td class="f" style="text-align:right">${n(m.hora)} na última hora</td></tr>`).join("");
+  $("bancada").innerHTML = (maq || `<tr><td class="f">nenhum bip hoje ainda</td></tr>`) +
+    `<tr><td>${vai("duplicado", "Bipados duas vezes")}</td><td class="n num">${n(b.duplicado)}</td><td></td></tr>` +
+    `<tr><td>${vai("cancelado", "Pedidos cancelados bipados")}</td><td class="n num" style="${b.cancelado ? "color:var(--vermelho)" : ""}">${n(b.cancelado)}</td><td></td></tr>` +
+    `<tr><td>${vai("erro", "Etiqueta que não saiu")}</td><td class="n num">${n(b.erro)}</td><td class="f" style="text-align:right">${n(b.reimpressao)} reimpressões</td></tr>`;
+
+  $("itens").innerHTML = (dados.itens_falta || []).slice(0, 6).map(i =>
+    `<tr><td>${esc(i.sku)}</td><td class="n num">${n(i.un)} un</td><td class="f" style="text-align:right">${n(i.pedidos)} ped.</td></tr>`).join("") ||
+    `<tr><td class="f">nada pendente para hoje</td></tr>`;
+
+  const lido = dados.lido || {}, v = lido.vendas || {};
+  const nomes = {"ml": "Mercado Livre", "shopee:dymus": "Shopee", "shopee:ferramentas": "Dymus Ferramentas", "tiktok": "TikTok"};
+  const partes = Object.keys(nomes).map(k => { const m = haQuanto(v[k]);
+    return `<span class="${m == null || m > 150 ? "velho" : ""}">${nomes[k]}: pedidos lidos ${m == null ? "nunca" : "há " + duracao(m)}</span>`; });
+  const me = haQuanto(lido.envios_ml);
+  partes.push(`<span class="${me == null || me > 90 ? "velho" : ""}">etiquetas do ML conferidas ${me == null ? "nunca" : "há " + duracao(me)}</span>`);
+  partes.push(`<span style="margin-left:auto">tela atualizada há ${Math.round(parado)} s</span>`);
+  $("rodape").innerHTML = partes.join("");
+}
+// ---- o login da versão hospedada (o mesmo do detalhe: uma entrada vale para as duas telas)
+let sessao = null;
+const CHAVE_SESSAO = "painel_expedicao_sessao";
+function guardada(v) { try { if (v === undefined) return localStorage.getItem(CHAVE_SESSAO); v ? localStorage.setItem(CHAVE_SESSAO, v) : localStorage.removeItem(CHAVE_SESSAO); } catch (e) { return null; } }
+async function entrar(corpo, tipo) {
+  const r = await fetch(`${NUVEM.url}/auth/v1/token?grant_type=${tipo}`, {method: "POST", headers: {apikey: NUVEM.chave, "Content-Type": "application/json"}, body: JSON.stringify(corpo)});
+  if (!r.ok) { if (tipo === "refresh_token" && r.status !== 429) { guardada(null); location.reload(); } throw new Error(r.status === 429 ? "Muitas tentativas. Espere um pouco." : "E-mail ou senha não conferem."); }
+  const j = await r.json(); sessao = {t: j.access_token, r: j.refresh_token, ate: Date.now() + (j.expires_in - 60) * 1000};
+  guardada(j.refresh_token);   // fica neste navegador só a chave de renovação, nunca a senha
+}
+function comecar() { if (!ACESSO) { $("detalhe").hidden = false; $("detalhe").href = DETALHE; } buscar(); setInterval(buscar, A_CADA); setInterval(desenhar, 1000); }
+if (NUVEM) {
+  const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT"); partes.forEach(x => x.style.display = "none");
+  document.body.insertAdjacentHTML("afterbegin", `<form id="entrar"><h1>Expedição</h1><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required><button>Entrar</button><p role="alert"></p></form>`);
+  const f = $("entrar"), dentro = () => { f.remove(); partes.forEach(x => x.style.display = ""); comecar(); };
+  f.onsubmit = async e => { e.preventDefault(); const p = f.querySelector("p"), b = f.querySelector("button"); p.textContent = ""; b.disabled = true;
+    try { await entrar({email: $("em").value.trim(), password: $("se").value}, "password"); dentro(); }
+    catch (x) { p.textContent = x.message; b.disabled = false; } };
+  if (guardada()) { f.hidden = true; fetch(`${NUVEM.url}/auth/v1/token?grant_type=refresh_token`, {method: "POST", headers: {apikey: NUVEM.chave, "Content-Type": "application/json"}, body: JSON.stringify({refresh_token: guardada()})})
+    .then(async r => { if (!r.ok) throw 0; const j = await r.json(); sessao = {t: j.access_token, r: j.refresh_token, ate: Date.now() + (j.expires_in - 60) * 1000}; guardada(j.refresh_token); dentro(); })
+    .catch(() => { guardada(null); f.hidden = false; }); }
+} else comecar();
+</script>
+</body>
+</html>
