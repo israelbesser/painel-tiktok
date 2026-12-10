@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Expedição — detalhe</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--fundo:#0d1117;--card:#161c26;--borda:#263041;--texto:#e8edf4;--fraco:#8b98ab;--verde:#3ecf8e;--ambar:#f5b041;
+--vermelho:#ff5d5d;--azul:#5aa9ff;--trilho:#232c3a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:14px;padding:18px 22px}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+header h1{font-size:20px;letter-spacing:.04em}
+header .sub{color:var(--fraco)}
+header .dir{margin-left:auto;display:flex;gap:10px;align-items:center}
+input[type=date],input[type=search]{background:var(--card);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 10px;font:inherit;color-scheme:dark}
+.btn{background:var(--card);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--azul)}
+#abas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px}
+#abas button{background:var(--card);color:var(--texto);border:1px solid var(--borda);border-radius:10px;padding:12px 14px;text-align:left;cursor:pointer;font:inherit}
+#abas button b{display:block;font-size:28px;line-height:1.1}
+#abas button span{color:var(--fraco)}
+#abas button small{display:block;color:var(--fraco);margin-top:2px}
+#abas button.sel{border-color:var(--azul);background:#1a2433}
+#abas button.ruim b{color:var(--vermelho)}#abas button.atencao b{color:var(--ambar)}#abas button.zero b{color:var(--verde)}
+#explica{color:var(--fraco);margin-bottom:10px}
+.mesa{background:var(--card);border:1px solid var(--borda);border-radius:10px;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:#1b2330;color:var(--fraco);font-weight:600;text-align:left;padding:9px 12px;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td{padding:8px 12px;border-top:1px solid var(--trilho);vertical-align:top}
+td.n,th.n{text-align:right}
+td .f{color:var(--fraco)}
+.tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag.v{background:var(--vermelho);color:#1a0505}.tag.a{background:var(--ambar);color:#221503}.tag.g{background:#1f6f4d;color:#dfffee}.tag.c{background:var(--trilho);color:var(--texto)}
+.vazio{padding:30px;text-align:center;color:var(--fraco)}
+#aviso{display:none;background:var(--vermelho);color:#1a0505;font-weight:700;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+#entrar{margin:12vh auto;width:min(340px,92vw);background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:26px}
+#entrar h1{font-size:20px;margin-bottom:6px}
+#entrar label{display:block;margin:12px 0 4px;color:var(--fraco)} #entrar input{width:100%;padding:9px 11px;border:1px solid var(--borda);border-radius:8px;background:var(--fundo);color:var(--texto);font:inherit}
+#entrar button{width:100%;margin-top:18px;background:var(--azul);color:#06121f;border:0;padding:10px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer} #entrar p{color:var(--vermelho);min-height:20px;margin:10px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>EXPEDIÇÃO · detalhe</h1><span class="sub" id="sub"></span>
+  <div class="dir">
+    <input type="search" id="busca" placeholder="pedido ou SKU">
+    <input type="date" id="dia">
+    <button class="btn" id="hoje">Hoje</button>
+    <button class="btn" id="baixar">Baixar CSV</button>
+    <a class="btn" id="saida" href="/expedicao">Monitor</a>
+  </div>
+</header>
+<div id="aviso"></div>
+<nav id="abas"></nav>
+<p id="explica"></p>
+<div class="mesa"><table id="mesa"></table></div>
+<script>
+/* O DETALHE da expedição, só para o Israel (10/12/2026). Só LÊ. No PC do escritório pergunta ao painel local; a
+   versão hospedada pede login e chama public.painel_expedicao (só responde ao e-mail que está na lista do banco). */
+const NUVEM = {"url": "https://suqpcevkuvpgjlmogjmw.supabase.co", "chave": "sb_publishable_CJErQAQJe5rwzUdmEvATfQ_ncQA9zbI"}; // a versão hospedada troca por {url, chave}; no PC fala com o painel_margem.py
+const $ = s => document.querySelector(s);
+const n = v => Number(v || 0).toLocaleString("pt-BR");
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hora = iso => iso ? new Date(iso).toLocaleTimeString("pt-BR", {timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"}) : "";
+const diaHora = iso => iso ? new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+const itens = l => (Array.isArray(l) ? l : []).map(i => Array.isArray(i) ? `${i[0]} × ${n(i[1])}` : `${i.sku} × ${n(i.qtd)}`).join(", ");
+const LOJA = {"dymus": "Shopee", "ferramentas": "Dymus Ferramentas", "tuki": "Mercado Livre", "dymus premium": "TikTok"};
+const canal = r => (LOJA[r.loja] || r.canal || "") + (r.modalidade && r.modalidade !== "Normal" ? " " + r.modalidade : "");
+
+let D = null, aba = "cancelado", falha = "";
+const ABAS = [
+  ["cancelado", "Cancelados bipados", "ruim", "Pedido que já estava CANCELADO quando foi bipado. O produto tem de voltar ao estoque."],
+  ["duplicado", "Bipados de novo", "atencao", "Pedido bipado mais de uma vez: a etiqueta já tinha saído (hoje ou em outro dia) ou já estava na fila."],
+  ["erro", "Etiqueta que não saiu", "atencao", "O bip não imprimiu. A coluna da direita diz se a etiqueta saiu depois."],
+  ["reimpressao", "Reimpressões", "", "Etiqueta impressa de novo a pedido da bancada."],
+  ["atrasado", "Atrasados sem etiqueta", "ruim", "Pedido com o prazo de envio vencido e ainda sem etiqueta impressa (só para hoje)."],
+];
+function linhasDa(a) {
+  if (a === "atrasado") return (D.faltando || []).filter(f => f.estado === "atrasado");
+  return D.linhas.filter(l => l.tipo === a);
+}
+function situacao(r) {
+  if (r.tipo === "cancelado") return `<span class="tag v">cancelado</span>${r.impresso_em ? ` <span class="tag a">etiqueta saiu ${diaHora(r.impresso_em)}</span>` : ""}`;
+  if (r.impresso_em) return `<span class="tag g">etiqueta ${diaHora(r.impresso_em)}</span>${r.impresso_na ? ` <span class="f">${esc(r.impresso_na)}</span>` : ""}`;
+  if (r.situacao && r.situacao !== "venda") return `<span class="tag v">${esc(r.situacao.replace(/_/g, " "))}</span>`;
+  return `<span class="tag ${r.tipo === "erro" ? "a" : "c"}">sem etiqueta</span>${r.tiny_situacao ? ` <span class="f">Tiny: ${esc(r.tiny_situacao)}</span>` : ""}`;
+}
+function filtradas() {
+  const q = $("#busca").value.trim().toLowerCase();
+  return linhasDa(aba).filter(r => !q || [r.pedido_tiny, r.tiny, r.pedido_canal, r.pedido, itens(r.itens)].join(" ").toLowerCase().includes(q));
+}
+function desenhar() {
+  const av = $("#aviso"); av.style.display = falha ? "block" : "none"; av.textContent = falha ? "Não abriu: " + falha : "";
+  if (!D) return;
+  const r = D.resumo || {}, ehHoje = D.dia === D.hoje;
+  $("#dia").value = D.dia; $("#dia").max = D.hoje;
+  $("#sub").textContent = `${new Date(D.dia + "T12:00:00").toLocaleDateString("pt-BR", {weekday: "long", day: "2-digit", month: "long"})} · ${n(r.impressos)} etiquetas impressas em ${n(r.bips)} bips` +
+    (r.primeiro ? ` · das ${hora(r.primeiro)} às ${hora(r.ultimo)}` : "") + (ehHoje ? ` · lido às ${hora(D.agora)}` : "");
+  $("#abas").innerHTML = ABAS.filter(a => a[0] !== "atrasado" || ehHoje).map(([k, nome, cor]) => {
+    const l = linhasDa(k), bips = l.reduce((s, x) => s + (x.vezes || 0), 0);
+    return `<button data-a="${k}" class="${k === aba ? "sel" : ""} ${l.length ? cor : "zero"}"><b class="num">${n(l.length)}</b><span>${nome}</span>` +
+      `<small>${k === "atrasado" ? "pedidos" : `pedidos · ${n(bips)} bips`}</small></button>`; }).join("");
+  if (aba === "atrasado" && !ehHoje) aba = "cancelado";
+  $("#explica").textContent = ABAS.find(a => a[0] === aba)[3];
+  const l = filtradas();
+  if (!l.length) { $("#mesa").innerHTML = `<tr><td class="vazio">Nada aqui${$("#busca").value ? " com essa busca" : " neste dia"}.</td></tr>`; return; }
+  if (aba === "atrasado") {
+    $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th>Pago em</th><th>Prazo</th></tr>` +
+      l.map(f => `<tr><td class="num"><b>${esc(f.tiny || "—")}</b></td><td>${esc(f.rotulo)}</td><td class="num">${esc(f.pedido)}</td><td>${esc(itens(f.itens))}</td><td class="num">${diaHora(f.pago_em)}</td><td class="num">${f.prazo ? f.prazo.split("-").reverse().slice(0, 2).join("/") : ""}</td></tr>`).join("");
+    return;
+  }
+  $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th class="n">Bips</th><th>Hora</th><th>Máquina</th><th>O que a estação disse</th><th>Como está</th></tr>` +
+    l.map(r => `<tr><td class="num"><b>${esc(r.pedido_tiny)}</b></td><td>${esc(canal(r))}</td><td class="num">${esc(r.pedido_canal || "")}</td><td>${esc(itens(r.itens))}</td>` +
+      `<td class="n num">${n(r.vezes)}</td><td class="num">${hora(r.primeiro)}${r.vezes > 1 && hora(r.ultimo) !== hora(r.primeiro) ? " – " + hora(r.ultimo) : ""}</td><td>${esc(r.maquinas)}</td>` +
+      `<td class="f">${esc(r.motivo || "")}</td><td>${situacao(r)}</td></tr>`).join("");
+}
+function baixar() {
+  const l = filtradas(), cel = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+  const cab = aba === "atrasado" ? ["Pedido Tiny", "Canal", "Pedido no canal", "Itens", "Pago em", "Prazo"]
+    : ["Pedido Tiny", "Canal", "Pedido no canal", "Itens", "Bips", "Primeiro bip", "Último bip", "Máquina", "O que a estação disse", "Situação", "Etiqueta impressa em"];
+  const corpo = l.map(r => aba === "atrasado" ? [r.tiny, r.rotulo, "'" + r.pedido, itens(r.itens), diaHora(r.pago_em), r.prazo]
+    : [r.pedido_tiny, canal(r), r.pedido_canal ? "'" + r.pedido_canal : "", itens(r.itens), r.vezes, hora(r.primeiro), hora(r.ultimo), r.maquinas, r.motivo, r.situacao, diaHora(r.impresso_em)]);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + [cab, ...corpo].map(x => x.map(cel).join(";")).join("\r\n")], {type: "text/csv"}));
+  a.download = `Expedicao ${ABAS.find(x => x[0] === aba)[1]} ${D.dia}.csv`; a.click();
+}
+
+// ------------------------------------------------- de onde vêm os dados: o PC ou a nuvem (igual ao painel do TikTok)
+let sessao = null;
+const CHAVE_SESSAO = "painel_expedicao_sessao";
+function guardada(v) { try { if (v === undefined) return localStorage.getItem(CHAVE_SESSAO); v ? localStorage.setItem(CHAVE_SESSAO, v) : localStorage.removeItem(CHAVE_SESSAO); } catch (e) { return null; } }
+async function entrar(corpo, tipo) {
+  const r = await fetch(`${NUVEM.url}/auth/v1/token?grant_type=${tipo}`, {method: "POST", headers: {apikey: NUVEM.chave, "Content-Type": "application/json"}, body: JSON.stringify(corpo)});
+  if (!r.ok) throw new Error(r.status === 429 ? "Muitas tentativas. Espere um pouco." : "E-mail ou senha não conferem.");
+  const j = await r.json(); sessao = {t: j.access_token, r: j.refresh_token, ate: Date.now() + (j.expires_in - 60) * 1000};
+  guardada(j.refresh_token);   // fica neste navegador só a chave de renovação, nunca a senha
+}
+async function sair() {
+  try { await fetch(`${NUVEM.url}/auth/v1/logout?scope=local`, {method: "POST", headers: {apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`}}); } catch (e) {}
+  guardada(null); location.reload();
+}
+async function rpc(nome, corpo) {
+  if (Date.now() > sessao.ate) await entrar({refresh_token: guardada() || sessao.r}, "refresh_token");
+  const r = await fetch(`${NUVEM.url}/rest/v1/rpc/${nome}`, {method: "POST", headers: {apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`, "Content-Type": "application/json"}, body: JSON.stringify(corpo || {})});
+  const j = await r.json(); if (!r.ok) throw new Error(r.status === 403 ? "Este usuário não tem acesso a este painel." : j.message || "erro " + r.status); return j;
+}
+async function local(url) { const r = await fetch(url, {cache: "no-store"}), j = await r.json(); if (!r.ok) throw new Error(j.erro); return j; }
+let pedido = null;      // o dia escolhido (null = hoje)
+async function ler() {
+  try { D = await (NUVEM ? rpc("painel_expedicao", {p_dia: pedido}) : local("/expedicao/detalhe/dados" + (pedido ? "?dia=" + pedido : ""))); falha = ""; }
+  catch (e) { falha = String(e.message || e); }
+  desenhar();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#abas button"); if (b) { aba = b.dataset.a; return desenhar(); }
+  if (e.target.id === "hoje") { pedido = null; return ler(); }
+  if (e.target.id === "baixar" && D) return baixar();
+});
+$("#dia").addEventListener("change", e => { pedido = e.target.value || null; ler(); });
+$("#busca").addEventListener("input", desenhar);
+function abrir() { ler(); setInterval(() => { if (!pedido && !document.hidden) ler(); }, 60000); }
+if (NUVEM) {
+  const s = $("#saida"); s.textContent = "Sair"; s.href = "#"; s.onclick = e => { e.preventDefault(); sair(); };
+  const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT"); partes.forEach(x => x.hidden = true);
+  document.body.insertAdjacentHTML("afterbegin", `<form id="entrar"><h1>Expedição · detalhe</h1><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required><button>Entrar</button><p role="alert"></p></form>`);
+  const dentro = () => { $("#entrar").remove(); partes.forEach(x => x.hidden = false); abrir(); };
+  $("#entrar").onsubmit = async e => { e.preventDefault(); const p = $("#entrar p"), b = $("#entrar button"); p.textContent = ""; b.disabled = true;
+    try { await entrar({email: $("#em").value.trim(), password: $("#se").value}, "password"); dentro(); }
+    catch (x) { p.textContent = x.message; b.disabled = false; } };
+  if (guardada()) { const f = $("#entrar"); f.hidden = true;
+    entrar({refresh_token: guardada()}, "refresh_token").then(dentro, () => { guardada(null); f.hidden = false; }); }
+} else abrir();
+</script>
+</body>
+</html>
