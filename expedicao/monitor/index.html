@@ -19,9 +19,7 @@ header h1{font-size:2rem;font-weight:700;letter-spacing:.06em}
 header .data{color:var(--fraco);font-size:1.3rem}
 header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
 #aviso{display:none;background:var(--vermelho);color:#1a0505;font-weight:700;padding:.5rem 1rem;border-radius:.5rem;font-size:1.2rem}
-#parada{display:none;background:var(--vermelho);color:#1a0505;font-weight:800;padding:.5rem 1.2rem;border-radius:.5rem;font-size:1.5rem;white-space:nowrap;animation:pisca 1.6s infinite}
-@keyframes pisca{50%{opacity:.55}}
-.kpis{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr 1.15fr;gap:1rem}
+.kpis{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1rem}
 .kpi{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.7rem 1.1rem;display:flex;align-items:center;gap:.8rem}
 .kpi.ruim b{color:var(--vermelho)}.kpi.ruim{border-color:var(--vermelho)}
 .kpi b{font-size:3.8rem;line-height:1;font-weight:800}
@@ -31,6 +29,8 @@ header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
 .grupos{flex:2;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1rem;min-height:0}
 .g{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.8rem 1.3rem;display:flex;flex-direction:column;justify-content:space-between;gap:.4rem;min-height:0;overflow:hidden}
 .g.atraso{border-color:var(--vermelho)}.g.ok{border-color:#1f6f4d}
+.grupos.poucos .falta{font-size:6rem}.grupos.poucos h2{font-size:1.8rem}.grupos.poucos .rot,.grupos.poucos .lado{font-size:1.35rem}
+.grupos .vazio{grid-column:1/-1;display:flex;align-items:center;justify-content:center;font-size:3rem;font-weight:700;color:var(--verde)}
 .g .topo{display:flex;align-items:center;gap:.7rem}
 .g .logo{width:2.3rem;height:2.3rem;flex:none;object-fit:contain;border-radius:.45rem}
 .g h2{font-size:1.45rem;font-weight:700;white-space:nowrap}
@@ -70,7 +70,7 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
 </head>
 <body>
 <header>
-  <h1>EXPEDIÇÃO</h1><span class="data" id="data"></span><span id="aviso"></span><span id="parada"></span><a id="detalhe" href="/expedicao/detalhe" hidden>ver detalhe ›</a>
+  <h1>EXPEDIÇÃO</h1><span class="data" id="data"></span><span id="aviso"></span><a id="detalhe" href="/expedicao/detalhe" hidden>ver detalhe ›</a>
   <span class="relogio num" id="relogio">--:--</span>
 </header>
 <section class="kpis" id="kpis"></section>
@@ -148,18 +148,19 @@ function desenhar() {
   const ritmo = b.ultima_hora || 0, ritmo15 = (b.ultimos_15 || 0) * 4;
   const semNf = G.reduce((s, g) => s + (g.sem_nf || 0), 0), parados = G.reduce((s, g) => s + (g.parado || 0), 0);
   const imprimir = G.reduce((s, g) => s + (g.imprimir || 0), 0), nfHoje = G.reduce((s, g) => s + (g.sem_nf_hoje || 0), 0), conferir = G.reduce((s, g) => s + (g.conferir || 0), 0);
-  const pa = dados.parada, parou = pa && pa.min >= 20, pe = $("parada");      // bancada parada: 20 min sem imprimir (Israel, 11/12/2026)
-  pe.style.display = parou && av.style.display === "none" ? "inline-block" : "none";
-  if (parou) pe.textContent = `BANCADA PARADA há ${duracao(pa.min)} · ${n(pa.prontos)} para imprimir`;
   const resto = [nfHoje ? `+ ${n(nfHoje)} esperando NF` : "", conferir ? `+ ${n(conferir)} a conferir` : ""].filter(Boolean).join(" · ");
-  $("kpis").innerHTML =
-    `<div class="kpi ${imprimir ? "falta" : "zero"}"><b class="num">${n(imprimir)}</b><span>pode imprimir agora${resto ? `<br>${resto}` : ""}${atras ? `<small>${vai("atrasado", n(atras) + " com o prazo vencido")}</small>` : ""}</span></div>` +
-    `<div class="kpi feito"><b class="num">${n(feito)}</b><span>etiquetas<br>impressas hoje</span></div>` +
-    `<div class="kpi ${semNf ? "falta" : "zero"}"><b class="num">${n(semNf)}</b><span>${vai("sem_nf", "pedidos<br>sem NF")}</span></div>` +
-    `<div class="kpi ${parados ? "ruim" : "zero"}"><b class="num">${n(parados)}</b><span>${vai("parados", "etiqueta pronta<br>há mais de 6 h")}</span></div>` +
-    `<div class="kpi ${parou ? "ruim" : ""}"><b class="num">${n(ritmo)}</b><span>na última hora<br>(${n(ritmo15)}/h agora)</span></div>`;
+  // o que está zerado sai da tela e volta sozinho (Israel, 11/12/2026)
+  $("kpis").innerHTML = [
+    (imprimir || resto || atras) ? `<div class="kpi ${imprimir ? "falta" : "zero"}"><b class="num">${n(imprimir)}</b><span>pode imprimir agora${resto ? `<br>${resto}` : ""}${atras ? `<small>${vai("atrasado", n(atras) + " com o prazo vencido")}</small>` : ""}</span></div>` : "",
+    (feito) ? `<div class="kpi feito"><b class="num">${n(feito)}</b><span>etiquetas<br>impressas hoje</span></div>` : "",
+    (semNf) ? `<div class="kpi ${semNf ? "falta" : "zero"}"><b class="num">${n(semNf)}</b><span>${vai("sem_nf", "pedidos<br>sem NF")}</span></div>` : "",
+    (parados) ? `<div class="kpi ${parados ? "ruim" : "zero"}"><b class="num">${n(parados)}</b><span>${vai("parados", "etiqueta pronta<br>há mais de 6 h")}</span></div>` : "",
+    (ritmo) ? `<div class="kpi"><b class="num">${n(ritmo)}</b><span>na última hora<br>(${n(ritmo15)}/h agora)</span></div>` : ""].join("");
 
-  $("grupos").innerHTML = G.map(g => {
+  const V = G.filter(g => g.falta), colunas = V.length === 4 ? 2 : Math.min(3, Math.max(1, V.length));
+  $("grupos").style.gridTemplateColumns = `repeat(${colunas},1fr)`;
+  $("grupos").className = "grupos" + (V.length <= 4 ? " poucos" : "");
+  $("grupos").innerHTML = V.map(g => {
     const total = g.feito + g.falta, pct = total ? Math.round(g.feito / total * 100) : 0;
     const semCorte = g.pedido_ate >= "23:59";          // TikTok: não tem corte, o pago hoje sai hoje
     const m = minutosAte(g.pedido_ate), antesDoCorte = semCorte || m > 0;   // a hora da coleta depende do caminhão: a tela não mostra nem cobra (Israel, 11/12/2026)
@@ -173,10 +174,10 @@ function desenhar() {
     return `<div class="g ${cls}">
       <div class="topo">${LOGOS[g.canal] ? `<img class="logo" src="${LOGOS[g.canal]}" alt="">` : ""}<h2>${esc(g.rotulo)}</h2>${g.atrasado ? `<span class="tag">${n(g.atrasado)} atrasado${g.atrasado > 1 ? "s" : ""}</span>` : ""}<div class="corte">${corte}</div></div>
       <div class="meio"><div class="falta num" style="${g.imprimir ? "" : "color:var(--verde)"}">${n(g.imprimir)}</div><div class="rot">pode imprimir${g.unidades_imprimir > g.imprimir ? ` · ${n(g.unidades_imprimir)} peças` : ""}${g.sem_nf_hoje ? `<br>+ ${n(g.sem_nf_hoje)} esperando NF` : ""}${g.conferir ? `<br>+ ${n(g.conferir)} a conferir` : ""}</div>
-        <div class="lado"><b class="num">${n(g.feito)}</b> feitos<br><span class="f">${n(g.depois)} para amanhã</span>${g.programado ? `<br><span class="f">${n(g.programado)} com data futura</span>` : ""}</div></div>
+        <div class="lado"><b class="num">${n(g.feito)}</b> feitos${g.depois ? `<br><span class="f">${n(g.depois)} para amanhã</span>` : ""}${g.programado ? `<br><span class="f">${n(g.programado)} com data futura</span>` : ""}</div></div>
       <div class="barra"><i style="width:${pct}%"></i></div>
       <div class="pe"><span>${pct}% do dia</span>${g.sem_nf ? `<span style="color:var(--ambar)">${n(g.sem_nf)} sem NF</span>` : ""}${g.parado ? `<span style="color:var(--vermelho)">${n(g.parado)} há +6 h</span>` : ""}<span class="tempo">${tempo}</span></div></div>`;
-  }).join("");
+  }).join("") || `<div class="vazio">Nada pendente para hoje ✓</div>`;
 
   const porHora = {}; (dados.por_hora || []).forEach(x => porHora[x.h] = (porHora[x.h] || 0) + x.n);
   const hAgora = Number(horaBR(a).slice(0, 2)), hs = Object.keys(porHora).map(Number);
@@ -186,11 +187,11 @@ function desenhar() {
     cols += `<div class="col ${h === hAgora ? "agora" : ""}"><b class="num">${v || ""}</b><i style="height:${Math.round(v / topo * 78)}%"></i><span>${h}h</span></div>`; }
   $("horas").innerHTML = cols;
 
-  const maq = (dados.maquinas || []).map(m => `<tr><td>${esc(m.nome)}</td><td class="n num">${n(m.hoje)}</td><td class="f" style="text-align:right">${n(m.hora)} na últ. hora</td></tr>`).join("");
+  const maq = (dados.maquinas || []).map(m => `<tr><td>${esc(m.nome)}</td><td class="n num">${n(m.hoje)}</td><td class="f" style="text-align:right">${m.hora ? n(m.hora) + " na últ. hora" : ""}</td></tr>`).join("");
   $("bancada").innerHTML = (maq || `<tr><td class="f">nenhum bip hoje ainda</td></tr>`) +
-    `<tr><td>${vai("duplicado", "Bipados duas vezes")}</td><td class="n num">${n(b.duplicado)}</td><td></td></tr>` +
-    `<tr><td>${vai("cancelado", "Pedidos cancelados bipados")}</td><td class="n num" style="${b.cancelado ? "color:var(--vermelho)" : ""}">${n(b.cancelado)}</td><td></td></tr>` +
-    `<tr><td>${vai("erro", "Ainda sem etiqueta")}</td><td class="n num">${n(b.sem_etiqueta)}</td><td style="text-align:right;color:var(--ambar)">${n(b.erro_sem_nf)} bips antes da NF</td></tr>`;
+    (b.duplicado ? `<tr><td>${vai("duplicado", "Bipados duas vezes")}</td><td class="n num">${n(b.duplicado)}</td><td></td></tr>` : "") +
+    (b.cancelado ? `<tr><td>${vai("cancelado", "Pedidos cancelados bipados")}</td><td class="n num" style="${b.cancelado ? "color:var(--vermelho)" : ""}">${n(b.cancelado)}</td><td></td></tr>` : "") +
+    (b.sem_etiqueta || b.erro_sem_nf ? `<tr><td>${vai("erro", "Ainda sem etiqueta")}</td><td class="n num">${n(b.sem_etiqueta)}</td><td style="text-align:right;color:var(--ambar)">${b.erro_sem_nf ? n(b.erro_sem_nf) + " bips antes da NF" : ""}</td></tr>` : "");
 
   $("itens").innerHTML = (dados.itens_falta || []).slice(0, 5).map(i =>
     `<tr><td>${esc(i.sku)}</td><td class="n num">${n(i.un)} un</td><td class="f" style="text-align:right">${n(i.pedidos)} ped.</td></tr>`).join("") ||
