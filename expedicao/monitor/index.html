@@ -43,7 +43,7 @@ header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
 .barra{height:.9rem;background:var(--trilho);border-radius:.5rem;overflow:hidden}
 .barra i{display:block;height:100%;background:var(--verde);border-radius:.5rem;transition:width .6s}
 .g .pe{display:flex;justify-content:space-between;color:var(--fraco);font-size:1rem}
-.g .pe .tempo{color:var(--texto);font-weight:600}.g .pe .tempo.tarde{color:var(--vermelho)}
+.g .pe .tempo{color:var(--texto);font-weight:600}
 .baixo{flex:1;display:grid;grid-template-columns:1fr 1.15fr .85fr 1.15fr;gap:1rem;min-height:0}
 .painel{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.9rem 1.2rem;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .painel h3{font-size:1.05rem;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.6rem}
@@ -149,21 +149,20 @@ function desenhar() {
   $("grupos").innerHTML = G.map(g => {
     const total = g.feito + g.falta, pct = total ? Math.round(g.feito / total * 100) : 0;
     const semCorte = g.pedido_ate >= "23:59";          // TikTok: não tem corte, o pago hoje sai hoje
-    const m = minutosAte(g.coleta || g.pedido_ate), antesDoCorte = semCorte || minutosAte(g.pedido_ate) > 0;
-    let tempo, tarde = false;
+    const m = minutosAte(g.pedido_ate), antesDoCorte = semCorte || m > 0;   // a hora da coleta depende do caminhão: a tela não mostra nem cobra (Israel, 11/12/2026)
+    let tempo;
     if (semCorte) tempo = g.falta ? "sai hoje" : (total ? "em dia ✓" : "sem pedidos hoje");
     else if (!g.falta && !antesDoCorte) tempo = total ? "concluído ✓" : "sem pedidos hoje";
-    else if (m > 0) tempo = "coleta em " + duracao(m);
-    else if (g.falta) { tempo = "coleta passou há " + duracao(m); tarde = true; }
-    else tempo = "em dia";
-    const cls = g.atrasado || tarde ? "atraso" : (!g.falta && total && (semCorte || !antesDoCorte) ? "ok" : "");
-    const corte = semCorte ? "sem corte · sai no dia" : `pago até <b>${g.pedido_ate}</b>${g.coleta ? ` · coleta <b>${g.coleta}</b>` : ""}`;
+    else if (m > 0) tempo = "corte em " + duracao(m);
+    else tempo = "sai hoje";
+    const cls = g.atrasado ? "atraso" : (!g.falta && total && (semCorte || !antesDoCorte) ? "ok" : "");
+    const corte = semCorte ? "sem corte · sai no dia" : `pago até <b>${g.pedido_ate}</b>`;
     return `<div class="g ${cls}">
       <div class="topo"><h2>${esc(g.rotulo)}</h2>${g.atrasado ? `<span class="tag">${n(g.atrasado)} atrasado${g.atrasado > 1 ? "s" : ""}</span>` : ""}<div class="corte">${corte}</div></div>
       <div class="meio"><div class="falta num">${n(g.falta)}</div><div class="rot">faltam${g.unidades_falta > g.falta ? `<br>${n(g.unidades_falta)} peças` : ""}</div>
         <div class="lado"><b class="num">${n(g.feito)}</b> feitos<br><span class="f">${n(g.depois)} para amanhã</span>${g.programado ? `<br><span class="f">${n(g.programado)} com data futura</span>` : ""}</div></div>
       <div class="barra"><i style="width:${pct}%"></i></div>
-      <div class="pe"><span>${pct}% do dia</span>${g.sem_nf ? `<span style="color:var(--ambar)">${n(g.sem_nf)} sem NF</span>` : ""}${g.parado ? `<span style="color:var(--vermelho)">${n(g.parado)} há +6 h</span>` : ""}<span class="tempo ${tarde ? "tarde" : ""}">${tempo}</span></div></div>`;
+      <div class="pe"><span>${pct}% do dia</span>${g.sem_nf ? `<span style="color:var(--ambar)">${n(g.sem_nf)} sem NF</span>` : ""}${g.parado ? `<span style="color:var(--vermelho)">${n(g.parado)} há +6 h</span>` : ""}<span class="tempo">${tempo}</span></div></div>`;
   }).join("");
 
   const porHora = {}; (dados.por_hora || []).forEach(x => porHora[x.h] = (porHora[x.h] || 0) + x.n);
