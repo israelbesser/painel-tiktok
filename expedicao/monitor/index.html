@@ -19,8 +19,9 @@ header h1{font-size:2rem;font-weight:700;letter-spacing:.06em}
 header .data{color:var(--fraco);font-size:1.3rem}
 header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
 #aviso{display:none;background:var(--vermelho);color:#1a0505;font-weight:700;padding:.5rem 1rem;border-radius:.5rem;font-size:1.2rem}
-.kpis{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:1rem}
-.kpi{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.7rem 1.3rem;display:flex;align-items:baseline;gap:1rem}
+.kpis{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr 1.15fr;gap:1rem}
+.kpi{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.7rem 1.1rem;display:flex;align-items:center;gap:.8rem}
+.kpi.ruim b{color:var(--vermelho)}.kpi.ruim{border-color:var(--vermelho)}
 .kpi b{font-size:3.8rem;line-height:1;font-weight:800}
 .kpi span{color:var(--fraco);font-size:1.15rem;line-height:1.25}
 .kpi.falta b{color:var(--ambar)}.kpi.zero b{color:var(--verde)}.kpi.feito b{color:var(--verde)}
@@ -43,7 +44,7 @@ header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
 .barra i{display:block;height:100%;background:var(--verde);border-radius:.5rem;transition:width .6s}
 .g .pe{display:flex;justify-content:space-between;color:var(--fraco);font-size:1rem}
 .g .pe .tempo{color:var(--texto);font-weight:600}.g .pe .tempo.tarde{color:var(--vermelho)}
-.baixo{flex:1;display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:1rem;min-height:0}
+.baixo{flex:1;display:grid;grid-template-columns:1fr 1.15fr .85fr 1.15fr;gap:1rem;min-height:0}
 .painel{background:var(--card);border:1px solid var(--borda);border-radius:.8rem;padding:.9rem 1.2rem;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .painel h3{font-size:1.05rem;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:.6rem}
 .horas{flex:1;display:flex;align-items:flex-end;gap:.5rem;min-height:0}
@@ -52,7 +53,7 @@ header .relogio{margin-left:auto;font-size:3rem;font-weight:700}
 .horas .col.agora i{background:var(--verde)}
 .horas .col b{font-size:.95rem;font-weight:600}.horas .col span{font-size:.85rem;color:var(--fraco)}
 table{width:100%;border-collapse:collapse;font-size:.98rem}
-td{padding:.2rem 0;border-bottom:1px solid var(--trilho)}td.n{text-align:right;font-weight:700}
+td{white-space:nowrap;padding:.13rem 0;border-bottom:1px solid var(--trilho)}td.n{text-align:right;font-weight:700}
 td.f{color:var(--fraco)}
 a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:hover{color:var(--azul)}
 #detalhe{color:var(--azul);font-size:1.1rem;text-decoration:none;border:1px solid var(--borda);border-radius:.5rem;padding:.3rem .8rem}
@@ -60,7 +61,7 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
 #entrar h1{font-size:20px;margin-bottom:6px}#entrar label{display:block;margin:12px 0 4px;color:var(--fraco)}
 #entrar input{width:100%;padding:9px 11px;border:1px solid var(--borda);border-radius:8px;background:var(--fundo);color:var(--texto);font:inherit}
 #entrar button{width:100%;margin-top:18px;background:var(--azul);color:#06121f;border:0;padding:10px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}#entrar p{color:var(--vermelho);min-height:20px;margin:10px 0 0}
-.rodape{display:flex;gap:2rem;color:var(--fraco);font-size:.9rem}
+.rodape{white-space:nowrap;display:flex;gap:2rem;color:var(--fraco);font-size:.9rem}
 .rodape .velho{color:var(--vermelho);font-weight:700}
 </style>
 </head>
@@ -75,6 +76,7 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
   <div class="painel"><h3>Etiquetas impressas por hora</h3><div class="horas" id="horas"></div></div>
   <div class="painel"><h3>Hoje na bancada</h3><table id="bancada"></table></div>
   <div class="painel"><h3>O que mais falta separar</h3><table id="itens"></table></div>
+  <div class="painel"><h3>Resolver agora</h3><table id="resolver"></table></div>
 </section>
 <div class="rodape" id="rodape"></div>
 <script>
@@ -136,10 +138,13 @@ function desenhar() {
   const falta = G.reduce((s, g) => s + g.falta, 0), feito = G.reduce((s, g) => s + g.feito, 0);
   const atras = G.reduce((s, g) => s + g.atrasado, 0), b = dados.bips || {};
   const ritmo = b.ultima_hora || 0, ritmo15 = (b.ultimos_15 || 0) * 4;
+  const semNf = G.reduce((s, g) => s + (g.sem_nf || 0), 0), parados = G.reduce((s, g) => s + (g.parado || 0), 0);
   $("kpis").innerHTML =
-    `<div class="kpi ${falta ? "falta" : "zero"}"><b class="num">${n(falta)}</b><span>pedidos faltam<br>para sair hoje${atras ? `<small>${vai("atrasado", n(atras) + " com o prazo vencido")}</small>` : ""}</span></div>` +
+    `<div class="kpi ${falta ? "falta" : "zero"}"><b class="num">${n(falta)}</b><span>faltam sair<br>hoje${atras ? `<small>${vai("atrasado", n(atras) + " com o prazo vencido")}</small>` : ""}</span></div>` +
     `<div class="kpi feito"><b class="num">${n(feito)}</b><span>etiquetas<br>impressas hoje</span></div>` +
-    `<div class="kpi"><b class="num">${n(ritmo)}</b><span>na última hora<br>(${n(ritmo15)}/h nos últimos 15 min)</span></div>`;
+    `<div class="kpi ${semNf ? "falta" : "zero"}"><b class="num">${n(semNf)}</b><span>${vai("sem_nf", "pedidos<br>sem NF")}</span></div>` +
+    `<div class="kpi ${parados ? "ruim" : "zero"}"><b class="num">${n(parados)}</b><span>${vai("parados", "etiqueta pronta<br>há mais de 6 h")}</span></div>` +
+    `<div class="kpi"><b class="num">${n(ritmo)}</b><span>na última hora<br>(${n(ritmo15)}/h agora)</span></div>`;
 
   $("grupos").innerHTML = G.map(g => {
     const total = g.feito + g.falta, pct = total ? Math.round(g.feito / total * 100) : 0;
@@ -158,7 +163,7 @@ function desenhar() {
       <div class="meio"><div class="falta num">${n(g.falta)}</div><div class="rot">faltam${g.unidades_falta > g.falta ? `<br>${n(g.unidades_falta)} peças` : ""}</div>
         <div class="lado"><b class="num">${n(g.feito)}</b> feitos<br><span class="f">${n(g.depois)} para amanhã</span>${g.programado ? `<br><span class="f">${n(g.programado)} com data futura</span>` : ""}</div></div>
       <div class="barra"><i style="width:${pct}%"></i></div>
-      <div class="pe"><span>${pct}% do dia</span><span class="tempo ${tarde ? "tarde" : ""}">${tempo}</span></div></div>`;
+      <div class="pe"><span>${pct}% do dia</span>${g.sem_nf ? `<span style="color:var(--ambar)">${n(g.sem_nf)} sem NF</span>` : ""}${g.parado ? `<span style="color:var(--vermelho)">${n(g.parado)} há +6 h</span>` : ""}<span class="tempo ${tarde ? "tarde" : ""}">${tempo}</span></div></div>`;
   }).join("");
 
   const porHora = {}; (dados.por_hora || []).forEach(x => porHora[x.h] = (porHora[x.h] || 0) + x.n);
@@ -169,23 +174,33 @@ function desenhar() {
     cols += `<div class="col ${h === hAgora ? "agora" : ""}"><b class="num">${v || ""}</b><i style="height:${Math.round(v / topo * 78)}%"></i><span>${h}h</span></div>`; }
   $("horas").innerHTML = cols;
 
-  const maq = (dados.maquinas || []).map(m => `<tr><td>${esc(m.nome)}</td><td class="n num">${n(m.hoje)}</td><td class="f" style="text-align:right">${n(m.hora)} na última hora</td></tr>`).join("");
+  const maq = (dados.maquinas || []).map(m => `<tr><td>${esc(m.nome)}</td><td class="n num">${n(m.hoje)}</td><td class="f" style="text-align:right">${n(m.hora)} na últ. hora</td></tr>`).join("");
   $("bancada").innerHTML = (maq || `<tr><td class="f">nenhum bip hoje ainda</td></tr>`) +
     `<tr><td>${vai("duplicado", "Bipados duas vezes")}</td><td class="n num">${n(b.duplicado)}</td><td></td></tr>` +
     `<tr><td>${vai("cancelado", "Pedidos cancelados bipados")}</td><td class="n num" style="${b.cancelado ? "color:var(--vermelho)" : ""}">${n(b.cancelado)}</td><td></td></tr>` +
     `<tr><td>${vai("erro", "Etiqueta que não saiu")}</td><td class="n num">${n(b.erro)}</td><td class="f" style="text-align:right">${n(b.reimpressao)} reimpressões</td></tr>`;
 
-  $("itens").innerHTML = (dados.itens_falta || []).slice(0, 6).map(i =>
+  $("itens").innerHTML = (dados.itens_falta || []).slice(0, 5).map(i =>
     `<tr><td>${esc(i.sku)}</td><td class="n num">${n(i.un)} un</td><td class="f" style="text-align:right">${n(i.pedidos)} ped.</td></tr>`).join("") ||
     `<tr><td class="f">nada pendente para hoje</td></tr>`;
 
+  // os parados na frente, deixando lugar para os sem NF (o total está nos números lá em cima)
+  const P = dados.parados || [], N = dados.sem_nf || [], quantos = Math.max(3, 5 - N.length);
+  const numero = r => r.tiny ? "Tiny " + esc(r.tiny) : esc(r.pedido);
+  const linhas = [...P.slice(0, quantos).map(r => [r, `<span style="color:var(--vermelho)">pronta há ${n(Math.floor(r.horas))} h</span>`]),
+    ...N.map(r => [r, `<span style="color:var(--ambar)">sem NF</span>`])].slice(0, 5);
+  $("resolver").innerHTML = linhas.map(([r, o]) => `<tr><td class="num">${numero(r)}</td><td class="f">${esc(r.rotulo)}</td><td class="n">${o}</td></tr>`).join("") ||
+    `<tr><td class="f">nada parado ✓</td></tr>`;
+
   const lido = dados.lido || {}, v = lido.vendas || {};
   const nomes = {"ml": "Mercado Livre", "shopee:dymus": "Shopee", "shopee:ferramentas": "Dymus Ferramentas", "tiktok": "TikTok"};
-  const partes = Object.keys(nomes).map(k => { const m = haQuanto(v[k]);
-    return `<span class="${m == null || m > 150 ? "velho" : ""}">${nomes[k]}: pedidos lidos ${m == null ? "nunca" : "há " + duracao(m)}</span>`; });
+  const partes = ["<span>lido:</span>"].concat(Object.keys(nomes).map(k => { const m = haQuanto(v[k]);
+    return `<span class="${m == null || m > 150 ? "velho" : ""}">${nomes[k]} ${m == null ? "nunca" : "há " + duracao(m)}</span>`; }));
   const me = haQuanto(lido.envios_ml);
-  partes.push(`<span class="${me == null || me > 90 ? "velho" : ""}">etiquetas do ML conferidas ${me == null ? "nunca" : "há " + duracao(me)}</span>`);
-  partes.push(`<span style="margin-left:auto">tela atualizada há ${Math.round(parado)} s</span>`);
+  partes.push(`<span class="${me == null || me > 90 ? "velho" : ""}">etiquetas do ML ${me == null ? "nunca" : "há " + duracao(me)}</span>`);
+  const mt = haQuanto(lido.tiny);
+  partes.push(`<span class="${mt == null || mt > 150 ? "velho" : ""}">Tiny lido ${mt == null ? "nunca" : "há " + duracao(mt)}</span>`);
+  partes.push(`<span style="margin-left:auto">tela há ${Math.round(parado)} s</span>`);
   $("rodape").innerHTML = partes.join("");
 }
 // ---- o login da versão hospedada (o mesmo do detalhe: uma entrada vale para as duas telas)

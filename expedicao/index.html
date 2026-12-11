@@ -71,9 +71,12 @@ const LOJA = {"dymus": "Shopee", "ferramentas": "Dymus Ferramentas", "tuki": "Me
 const canal = r => (LOJA[r.loja] || r.canal || "") + (r.modalidade && r.modalidade !== "Normal" ? " " + r.modalidade : "");
 
 let D = null, aba = "cancelado", falha = "";
-const daHash = () => { const h = location.hash.slice(1); if (["cancelado", "duplicado", "erro", "reimpressao", "atrasado"].includes(h)) aba = h; };
+const daHash = () => { const h = location.hash.slice(1); if (["cancelado", "duplicado", "erro", "reimpressao", "atrasado", "sem_nf", "parados"].includes(h)) aba = h; };
 daHash(); addEventListener("hashchange", () => { daHash(); desenhar(); });
+const DE_HOJE = ["atrasado", "sem_nf", "parados"];      // listas de pedido, só para hoje
 const ABAS = [
+  ["sem_nf", "Sem NF", "atencao", "Pedido a fazer que ainda não tem nota fiscal. Na Shopee, conta também a NF que saiu no Tiny e não chegou à Shopee (só para hoje)."],
+  ["parados", "Prontos há mais de 6 h", "ruim", "Etiqueta pronta para imprimir há 6 horas ou mais e ainda não impressa. Conta só das 7h às 20h, de segunda a sexta (só para hoje)."],
   ["cancelado", "Cancelados bipados", "ruim", "Pedido que já estava CANCELADO quando foi bipado. O produto tem de voltar ao estoque."],
   ["duplicado", "Bipados de novo", "atencao", "Pedido bipado mais de uma vez: a etiqueta já tinha saído (hoje ou em outro dia) ou já estava na fila."],
   ["erro", "Etiqueta que não saiu", "atencao", "O bip não imprimiu. A coluna da direita diz se a etiqueta saiu depois."],
@@ -82,6 +85,7 @@ const ABAS = [
 ];
 function linhasDa(a) {
   if (a === "atrasado") return (D.faltando || []).filter(f => f.estado === "atrasado");
+  if (DE_HOJE.includes(a)) return D[a] || [];
   return D.linhas.filter(l => l.tipo === a);
 }
 function situacao(r) {
@@ -101,17 +105,17 @@ function desenhar() {
   $("#dia").value = D.dia; $("#dia").max = D.hoje;
   $("#sub").textContent = `${new Date(D.dia + "T12:00:00").toLocaleDateString("pt-BR", {weekday: "long", day: "2-digit", month: "long"})} · ${n(r.impressos)} etiquetas impressas em ${n(r.bips)} bips` +
     (r.primeiro ? ` · das ${hora(r.primeiro)} às ${hora(r.ultimo)}` : "") + (ehHoje ? ` · lido às ${hora(D.agora)}` : "");
-  $("#abas").innerHTML = ABAS.filter(a => a[0] !== "atrasado" || ehHoje).map(([k, nome, cor]) => {
+  $("#abas").innerHTML = ABAS.filter(a => !DE_HOJE.includes(a[0]) || ehHoje).map(([k, nome, cor]) => {
     const l = linhasDa(k), bips = l.reduce((s, x) => s + (x.vezes || 0), 0);
     return `<button data-a="${k}" class="${k === aba ? "sel" : ""} ${l.length ? cor : "zero"}"><b class="num">${n(l.length)}</b><span>${nome}</span>` +
-      `<small>${k === "atrasado" ? "pedidos" : `pedidos · ${n(bips)} bips`}</small></button>`; }).join("");
-  if (aba === "atrasado" && !ehHoje) aba = "cancelado";
+      `<small>${DE_HOJE.includes(k) ? "pedidos" : `pedidos · ${n(bips)} bips`}</small></button>`; }).join("");
+  if (DE_HOJE.includes(aba) && !ehHoje) aba = "cancelado";
   $("#explica").textContent = ABAS.find(a => a[0] === aba)[3];
   const l = filtradas();
   if (!l.length) { $("#mesa").innerHTML = `<tr><td class="vazio">Nada aqui${$("#busca").value ? " com essa busca" : " neste dia"}.</td></tr>`; return; }
-  if (aba === "atrasado") {
-    $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th>Pago em</th><th>Prazo</th></tr>` +
-      l.map(f => `<tr><td class="num"><b>${esc(f.tiny || "—")}</b></td><td>${esc(f.rotulo)}</td><td class="num">${esc(f.pedido)}</td><td>${esc(itens(f.itens))}</td><td class="num">${diaHora(f.pago_em)}</td><td class="num">${f.prazo ? f.prazo.split("-").reverse().slice(0, 2).join("/") : ""}</td></tr>`).join("");
+  if (DE_HOJE.includes(aba)) {
+    $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th>Pago em</th><th>Prazo</th><th>${aba === "parados" ? "Pronta há" : "Tiny"}</th></tr>` +
+      l.map(f => `<tr><td class="num"><b>${esc(f.tiny || "—")}</b></td><td>${esc(f.rotulo)}</td><td class="num">${esc(f.pedido)}</td><td>${esc(itens(f.itens))}</td><td class="num">${diaHora(f.pago_em)}</td><td class="num">${f.prazo ? f.prazo.split("-").reverse().slice(0, 2).join("/") : ""}</td><td>${aba === "parados" ? `<span class="tag v">${n(f.horas)} h</span>` : `<span class="f">${esc(f.tiny_situacao || (aba === "sem_nf" ? "ainda não lido no Tiny" : ""))}</span>`}</td></tr>`).join("");
     return;
   }
   $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th class="n">Bips</th><th>Hora</th><th>Máquina</th><th>O que a estação disse</th><th>Como está</th></tr>` +
@@ -121,9 +125,9 @@ function desenhar() {
 }
 function baixar() {
   const l = filtradas(), cel = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
-  const cab = aba === "atrasado" ? ["Pedido Tiny", "Canal", "Pedido no canal", "Itens", "Pago em", "Prazo"]
+  const cab = DE_HOJE.includes(aba) ? ["Pedido Tiny", "Canal", "Pedido no canal", "Itens", "Pago em", "Prazo", "Tiny", "Horas pronta"]
     : ["Pedido Tiny", "Canal", "Pedido no canal", "Itens", "Bips", "Primeiro bip", "Último bip", "Máquina", "O que a estação disse", "Situação", "Etiqueta impressa em"];
-  const corpo = l.map(r => aba === "atrasado" ? [r.tiny, r.rotulo, "'" + r.pedido, itens(r.itens), diaHora(r.pago_em), r.prazo]
+  const corpo = l.map(r => DE_HOJE.includes(aba) ? [r.tiny, r.rotulo, "'" + r.pedido, itens(r.itens), diaHora(r.pago_em), r.prazo, r.tiny_situacao, r.horas]
     : [r.pedido_tiny, canal(r), r.pedido_canal ? "'" + r.pedido_canal : "", itens(r.itens), r.vezes, hora(r.primeiro), hora(r.ultimo), r.maquinas, r.motivo, r.situacao, diaHora(r.impresso_em)]);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob(["﻿" + [cab, ...corpo].map(x => x.map(cel).join(";")).join("\r\n")], {type: "text/csv"}));
