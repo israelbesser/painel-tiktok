@@ -75,7 +75,7 @@ const daHash = () => { const h = location.hash.slice(1); if (["cancelado", "dupl
 daHash(); addEventListener("hashchange", () => { daHash(); desenhar(); });
 const DE_HOJE = ["atrasado", "sem_nf", "parados"];      // listas de pedido, só para hoje
 const ABAS = [
-  ["sem_nf", "Sem NF", "atencao", "Pedido a fazer que ainda não tem nota fiscal. Na Shopee, conta também a NF que saiu no Tiny e não chegou à Shopee (só para hoje)."],
+  ["sem_nf", "Sem NF", "atencao", "Pedido a fazer que ainda não tem nota fiscal. (Só para hoje.)"],
   ["parados", "Prontos há mais de 6 h", "ruim", "Etiqueta pronta para imprimir há 6 horas ou mais e ainda não impressa. Conta só das 7h às 20h, de segunda a sexta (só para hoje)."],
   ["cancelado", "Cancelados bipados", "ruim", "Pedido que já estava CANCELADO quando foi bipado. O produto tem de voltar ao estoque."],
   ["duplicado", "Bipados de novo", "atencao", "Pedido bipado mais de uma vez: a etiqueta já tinha saído (hoje ou em outro dia) ou já estava na fila."],
