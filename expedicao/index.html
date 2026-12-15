@@ -6,8 +6,8 @@
 <title>Expedição — detalhe</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{--fundo:#0d1117;--card:#161c26;--borda:#263041;--texto:#e8edf4;--fraco:#8b98ab;--verde:#3ecf8e;--ambar:#f5b041;
---vermelho:#ff5d5d;--azul:#5aa9ff;--trilho:#232c3a}
+:root{color-scheme:light;--fundo:#fff;--card:#fff;--borda:#e2e4e8;--texto:#191919;--fraco:#666;--verde:#006c10;--ambar:#7a5200;
+--vermelho:#dc3c3d;--azul:#257de0;--trilho:#eceef1}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--fundo);color:var(--texto);font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:14px;padding:18px 22px}
 .num{font-variant-numeric:tabular-nums}
@@ -15,7 +15,7 @@ header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16p
 header h1{font-size:20px;letter-spacing:.04em}
 header .sub{color:var(--fraco)}
 header .dir{margin-left:auto;display:flex;gap:10px;align-items:center}
-input[type=date],input[type=search]{background:var(--card);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 10px;font:inherit;color-scheme:dark}
+input[type=date],input[type=search]{background:var(--card);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 10px;font:inherit;color-scheme:light}
 .btn{background:var(--card);color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;text-decoration:none}
 .btn:hover{border-color:var(--azul)}
 #abas{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px}
@@ -23,23 +23,23 @@ input[type=date],input[type=search]{background:var(--card);color:var(--texto);bo
 #abas button b{display:block;font-size:28px;line-height:1.1}
 #abas button span{color:var(--fraco)}
 #abas button small{display:block;color:var(--fraco);margin-top:2px}
-#abas button.sel{border-color:var(--azul);background:#1a2433}
+#abas button.sel{border-color:var(--azul);background:#eef5fd;box-shadow:inset 0 0 0 1px var(--azul)}
 #abas button.ruim b{color:var(--vermelho)}#abas button.atencao b{color:var(--ambar)}#abas button.zero b{color:var(--verde)}
 #explica{color:var(--fraco);margin-bottom:10px}
 .mesa{background:var(--card);border:1px solid var(--borda);border-radius:10px;overflow:auto}
 table{width:100%;border-collapse:collapse}
-th{position:sticky;top:0;background:#1b2330;color:var(--fraco);font-weight:600;text-align:left;padding:9px 12px;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+th{position:sticky;top:0;background:#fafbfc;border-bottom:1px solid var(--borda);color:var(--fraco);font-weight:600;text-align:left;padding:9px 12px;white-space:nowrap;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 td{padding:8px 12px;border-top:1px solid var(--trilho);vertical-align:top}
 td.n,th.n{text-align:right}
 td .f{color:var(--fraco)}
 .tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap}
-.tag.v{background:var(--vermelho);color:#1a0505}.tag.a{background:var(--ambar);color:#221503}.tag.g{background:#1f6f4d;color:#dfffee}.tag.c{background:var(--trilho);color:var(--texto)}
+.tag.v{background:var(--vermelho);color:#fff}.tag.a{background:#fff4d6;color:#7a5200}.tag.g{background:#e3f5e6;color:#006c10}.tag.c{background:var(--trilho);color:var(--texto)}
 .vazio{padding:30px;text-align:center;color:var(--fraco)}
-#aviso{display:none;background:var(--vermelho);color:#1a0505;font-weight:700;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+#aviso{display:none;background:var(--vermelho);color:#fff;font-weight:700;padding:8px 12px;border-radius:8px;margin-bottom:12px}
 #entrar{margin:12vh auto;width:min(340px,92vw);background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:26px}
 #entrar h1{font-size:20px;margin-bottom:6px}
 #entrar label{display:block;margin:12px 0 4px;color:var(--fraco)} #entrar input{width:100%;padding:9px 11px;border:1px solid var(--borda);border-radius:8px;background:var(--fundo);color:var(--texto);font:inherit}
-#entrar button{width:100%;margin-top:18px;background:var(--azul);color:#06121f;border:0;padding:10px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer} #entrar p{color:var(--vermelho);min-height:20px;margin:10px 0 0}
+#entrar button{width:100%;margin-top:18px;background:var(--azul);color:#fff;border:0;padding:10px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer} #entrar p{color:var(--vermelho);min-height:20px;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -101,7 +101,7 @@ function filtradas() {
 }
 function desenhar() {
   const av = $("#aviso"); av.style.display = falha ? "block" : "none"; av.textContent = falha ? "Não abriu: " + falha : "";
-  if (!D) return;
+  if (!D) { $("#sub").textContent = ""; $("#mesa").innerHTML = ""; return; }
   const r = D.resumo || {}, ehHoje = D.dia === D.hoje;
   $("#dia").value = D.dia; $("#dia").max = D.hoje;
   $("#sub").textContent = `${new Date(D.dia + "T12:00:00").toLocaleDateString("pt-BR", {weekday: "long", day: "2-digit", month: "long"})} · ${n(r.impressos)} etiquetas impressas em ${n(r.bips)} bips` +
@@ -157,6 +157,7 @@ async function rpc(nome, corpo) {
 async function local(url) { const r = await fetch(url, {cache: "no-store"}), j = await r.json(); if (!r.ok) throw new Error(j.erro); return j; }
 let pedido = null;      // o dia escolhido (null = hoje)
 async function ler() {
+  if (!D || (pedido || D.hoje) !== D.dia) { $("#sub").textContent = "carregando…"; $("#mesa").innerHTML = `<tr><td class="vazio">Carregando os pedidos…</td></tr>`; }
   try { D = await (NUVEM ? rpc("painel_expedicao", {p_dia: pedido}) : local("/expedicao/detalhe/dados" + (pedido ? "?dia=" + pedido : ""))); falha = ""; }
   catch (e) { falha = String(e.message || e); }
   desenhar();
