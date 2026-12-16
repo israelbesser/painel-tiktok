@@ -20,6 +20,14 @@ header .data{color:var(--fraco);font-size:1.3rem}
 header .relogio{margin-left:auto;font-size:2.8rem;font-weight:700;line-height:1}
 #aviso{display:none;background:var(--vermelho);color:#fff;font-weight:700;padding:.4rem 1rem;border-radius:.4rem;font-size:1.2rem}
 #detalhe{color:var(--azul);font-size:1.1rem;text-decoration:none;border:1px solid var(--borda);border-radius:.4rem;padding:.25rem .8rem}
+/* o card dos pedidos Dymus no Protheus da Etilux (consulta própria, fora da conta do banco) */
+.dymus-card{border:1px solid var(--borda);border-radius:.7rem;padding:.35rem 1rem .4rem;flex:none}
+.dymus-card[hidden]{display:none}
+.dymus-card h3{font-size:.86rem;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;margin-bottom:.15rem}
+.dymus-linhas{display:grid;grid-template-columns:auto auto;gap:.05rem 1.6rem;font-size:1rem;white-space:nowrap}
+.dymus-linhas div{display:flex;justify-content:space-between;gap:.8rem;color:var(--fraco)}
+.dymus-linhas b{color:var(--texto);font-weight:700}
+.dymus-msg{color:var(--fraco);font-size:1rem;white-space:nowrap}
 /* o resumo do dia: os mesmos nomes das colunas de baixo */
 .resumo{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--borda);border-radius:.7rem}
 .r{padding:.7rem 1.3rem;display:flex;align-items:center;gap:1rem;border-left:1px solid var(--borda)}
@@ -96,6 +104,7 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
 <body>
 <header>
   <h1>EXPEDIÇÃO</h1><span class="data" id="data"></span><span id="aviso"></span><a id="detalhe" href="/expedicao/detalhe" hidden>ver detalhe ›</a>
+  <div class="dymus-card" id="dymus-card" hidden><h3>Pedidos Dymus – hoje</h3><div id="dymus-corpo"><span class="dymus-msg">Carregando...</span></div></div>
   <span class="relogio num" id="relogio">--:--</span>
 </header>
 <section class="resumo" id="resumo"></section>
@@ -149,6 +158,7 @@ async function buscar() {
     const d = await r.json();
     if (!d || !d.grupos) throw new Error(d && d.erro ? d.erro : "resposta sem dados");
     dados = d; lidoEm = Date.now(); desvio = new Date(d.agora).getTime() - lidoEm; falha = "";
+    if (NUVEM) dymusDoBanco(d.pedidos_dymus);
   } catch (e) { falha = String(e.message || e); }
   desenhar();
 }
@@ -262,6 +272,43 @@ function desenhar() {
   partes.push(`<span style="margin-left:auto">tela há ${Math.round(parado)} s</span>`);
   $("rodape").innerHTML = partes.join("");
 }
+// ---- o card "Pedidos Dymus – hoje": o resumo vem do Protheus da Etilux, que não libera CORS; a página nunca fala com
+//      ele nem leva a credencial. No PC quem pergunta é o servidor do painel (rota /api/dymus-resumo, credencial no
+//      .env), ao abrir e de 5 em 5 min. No link com login quem pergunta é o banco (de 5 em 5 min, credencial no cofre)
+//      e o resumo chega junto com o monitor, em `pedidos_dymus`. No arquivo da TV (ACESSO) o card ainda não aparece.
+const DYMUS_URL = "/api/dymus-resumo";
+const DYMUS_CAMPOS = [["Total", "totalPedidos"], ["Pré-pedidos", "prePedidos"], ["Pedidos gerados", "pedidosGerados"],
+  ["Em digitação", "emDigitacao"], ["Liberados p/ logística", "liberadosLogistica"], ["Cancelados", "cancelados"]];
+function dymusMostrar(json) {
+  $("dymus-corpo").innerHTML = `<div class="dymus-linhas">` + DYMUS_CAMPOS.map(([nome, k]) =>
+    `<div>${nome}<b class="num">${json[k] == null ? "–" : n(json[k])}</b></div>`).join("") + `</div>`;
+}
+function dymusFalhou(e) {
+  console.error("Pedidos Dymus (Protheus): não foi possível consultar.", e);
+  $("dymus-corpo").innerHTML = `<span class="dymus-msg">Não foi possível consultar</span>`;
+}
+async function dymusResumo() {          // no PC: pergunta ao servidor do painel
+  if (ACESSO || NUVEM) return;
+  $("dymus-card").hidden = false;
+  const corta = new AbortController(), prazo = setTimeout(() => corta.abort(), 20000);
+  try {
+    const d = new Date(), hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;   // a data LOCAL do navegador
+    const resp = await fetch(`${DYMUS_URL}?data=${hoje}`, {headers: {"Accept": "application/json"}, cache: "no-store", signal: corta.signal});
+    const json = await resp.json().catch(() => null);
+    if (resp.status !== 200 || !json || json.sucesso !== true) throw new Error(json && json.erro ? json.erro : "HTTP " + resp.status);
+    dymusMostrar(json);
+  } catch (e) { dymusFalhou(e); } finally { clearTimeout(prazo); }
+}
+function dymusDoBanco(p) {              // no link com login: o que o banco leu por último (vem a cada leitura do monitor)
+  if (p === undefined) return;          // o banco não mandou a chave: o card continua escondido
+  $("dymus-card").hidden = false;
+  if (!p) return;                       // ainda sem leitura hoje (o banco começa às 6h): fica "Carregando..."
+  const min = p.lido_em ? (agora() - new Date(p.lido_em)) / 60000 : null;
+  if (min == null || min > 20) return dymusFalhou(new Error(p.falha || "sem leitura boa do Protheus há mais de 20 min"));
+  $("dymus-card").title = "Lido do Protheus às " + horaBR(new Date(p.lido_em));
+  dymusMostrar(p);
+}
+document.addEventListener("DOMContentLoaded", () => { dymusResumo(); setInterval(dymusResumo, 300000); });
 // ---- o login da versão hospedada (o mesmo do detalhe: uma entrada vale para as duas telas)
 let sessao = null;
 const CHAVE_SESSAO = "painel_expedicao_sessao";
