@@ -60,6 +60,8 @@ overflow:auto;padding:18px 22px;z-index:10;display:none}
 #gaveta .x{position:absolute;right:16px;top:14px;border:0;background:var(--chip);border-radius:8px;padding:5px 11px;cursor:pointer}
 #gaveta td{white-space:normal} #gaveta th{position:static;cursor:default}
 #gaveta .tiles{padding:10px 0}
+#formCri label{display:block;margin:12px 0 0;max-width:420px} #formCri input,#formCri select{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid var(--ln);border-radius:8px;background:var(--bg)}
+#formCri button{margin-top:16px} #formCri p{color:var(--red)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 #resumo{flex:1;overflow:auto;padding:4px 24px 24px;display:none}
 #resumo .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:12px}
@@ -127,10 +129,15 @@ let ANU = {}, EDITA = true, PAUSA = true, FIN = true, vigiando = null;
 let D, C, P, V, porC = {}, porP = {}, porH = {}, contatos = {}, aba = "resumo", mostra = 200, filtradas = [], PER = {a: 0, b: 0}, convLoja = 0;
 const F = {criadores: {q:"", sit:"", cat:"", con:"", seg:"", prod:"", ia:""}, produtos: {q:"", al:"", sit:"todos", cria:""}, videos: {q:"", so:""}, casos: {q:"", st:"Em andamento"}};
 const O = {criadores: ["gmvP", -1], produtos: ["gmv", -1], videos: ["views", -1], casos: ["prazoOrd", 1]};
-const corSit = {"Vendeu":"g", "Vendeu antes":"", "Posta e não vendeu":"y", "Só na vitrine":""};
+const corSit = {"Adicionada à mão":"", "Vendeu":"g", "Vendeu antes":"", "Posta e não vendeu":"y", "Só na vitrine":""};
 const linkC = h => `https://www.tiktok.com/@${encodeURIComponent(h)}`;
 const linkV = v => `${linkC(v.handle)}/video/${encodeURIComponent(v.id)}`;
-const editavel = c => /^\d{10,25}$/.test(c.id);
+const temId = c => /^\d{10,25}$/.test(c.id);   // sem id: vendeu ou postou fora das listas da Central, ou foi adicionada à mão
+const arroba = c => "@" + c.handle.toLowerCase();
+// a anotação mora no id; sem ele, no @. Quem foi anotado pelo @ e depois ganhou id continua no @, até alguém anotar no id
+const chaveC = c => temId(c) && (contatos[c.id] || !contatos[arroba(c)]) ? c.id : arroba(c);
+const criadorManual = h => ({id: "@" + h, handle: h, nome: "", nossa: false, na_lista: false, manual: true, seguidores: null, categorias: [], vitrine: null, amostras_lista: null,
+  videos_lista: null, lives_lista: null, gmv_lista: null, itens_lista: null, produtos: [], vitrine_lida: false});
 const FECHADO = /Encerrado|Cancelado|Recusado|desistiu|Recusamos/;
 
 // [chave, título, período, tipo, explicação]
@@ -207,7 +214,7 @@ function calcular() {
   for (const c of D.criadores) {
     c.comissaoPc = c.gmvP ? c.comissaoP / c.gmvP : null; c.devolP = div(c.devP, c.itensP); c.conversaoP = c.cliquesP ? c.pedidosV / c.cliquesP : null;
     c.gmv_mil_views = c.viewsP >= 1000 ? c.gmvV / (c.viewsP / 1000) : null;
-    c.situacao = c.gmvP > 0 ? "Vendeu" : (c.antes || c.gmv_lista > 0) ? "Vendeu antes" : (c.videosP > 0 || c.videos_lista > 0 || c.lives_lista > 0) ? "Posta e não vendeu" : "Só na vitrine";
+    c.situacao = c.gmvP > 0 ? "Vendeu" : (c.antes || c.gmv_lista > 0) ? "Vendeu antes" : (c.videosP > 0 || c.videos_lista > 0 || c.lives_lista > 0) ? "Posta e não vendeu" : c.manual ? "Adicionada à mão" : "Só na vitrine";
   }
   convLoja = div(soma(P, "pedidos"), soma(P, "cliques")) || 0;
   const minCliques = Math.max(30, Math.round(200 * n / 30));
@@ -227,8 +234,10 @@ const agrupa = (l, k) => l.reduce((o, r) => ((o[r[k]] = o[r[k]] || []).push(r), 
 const ranking = l => Object.entries(agrupa(l, 1)).map(([c, rr]) => [c, rr.reduce((x, r) => x + r[5], 0), rr.reduce((x, r) => x + r[4], 0)]).sort((x, y) => y[1] - x[1]);
 
 function preparar() {
+  const tem = new Set(D.criadores.map(arroba));
+  for (const k of Object.keys(contatos)) if (k[0] === "@" && !tem.has(k)) D.criadores.push(criadorManual(k.slice(1)));
   C = D.criadores.filter(c => !c.nossa); P = D.produtos; V = D.videos;
-  for (const c of D.criadores) { porC[c.id] = c; porH[c.handle] = c; c.cats = c.categorias.join(", "); Object.assign(c, {telefone:"", contato:"", obs:"", amostras:"", ia:""}, contatos[c.id] || {}); }
+  for (const c of D.criadores) { porC[c.id] = c; porH[c.handle] = c; c.cats = c.categorias.join(", "); Object.assign(c, {telefone:"", contato:"", obs:"", amostras:"", ia:""}, contatos[chaveC(c)] || {}); }
   for (const p of P) { porP[p.id] = p; p.skuTxt = p.skus.join(", "); }
   for (const v of V) v.prodTxt = v.produtos.map(i => porP[i] ? porP[i].titulo : i).join(" + ");
   const agora = Date.now() / 1000;
@@ -256,7 +265,7 @@ function falta(x) {
   return d ? `${d} d ${h % 24} h` : `${h} h ${Math.floor(x.restam % 3600 / 60)} min`;
 }
 function celula(r, [k, , , tipo]) {
-  const v = r[k], trava = !editavel(r) ? ` disabled title="Criador fora das listas da Central: o TikTok não deu o id dele, então não dá para anotar"` : "";
+  const v = r[k], trava = !EDITA ? ` disabled title="Sua conta não tem permissão para anotar"` : "";
   switch (tipo) {
     case "num": return `<td class="n">${num(v)}</td>`;
     case "rs": return `<td class="n">${rs(v)}</td>`;
@@ -275,7 +284,7 @@ function celula(r, [k, , , tipo]) {
     case "anu": return celAnuncio(r);
     case "ia": return `<td><select data-c="ia" style="width:70px" aria-label="${esc(r.handle)} usa IA?"${trava}>${["", "Sim", "Não"].map(s => `<option ${s === v ? "selected" : ""}>${s}</option>`).join("")}</select></td>`;
     case "con": return `<td><select data-c="contato" aria-label="Contato de ${esc(r.handle)}"${trava}>${D.situacoes_contato.map(s => `<option ${s === v ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></td>`;
-    case "fixa": return aba === "criadores" ? `<td class="fixa"><b>@${esc(r.handle)}</b><br><span class="sub">${esc(r.nome)}${r.na_lista ? "" : (r.nome ? " · " : "") + "fora da lista"}</span></td>`
+    case "fixa": return aba === "criadores" ? `<td class="fixa"><b>@${esc(r.handle)}</b><br><span class="sub">${esc(r.nome)}${r.na_lista ? "" : (r.nome ? " · " : "") + (r.manual ? "adicionada à mão" : "fora da lista")}</span></td>`
       : `<td class="fixa" title="${esc(v)}">${aba === "produtos" || aba === "casos" ? foto(r) : ""}${esc(v) || "(sem título)"}${aba === "produtos" && !r.ativo ? `<br><span class="sub">fora do ar</span>` : ""}</td>`;
     default: return `<td style="max-width:230px;overflow:hidden;text-overflow:ellipsis" title="${esc(v)}">${esc(v) || "–"}</td>`;
   }
@@ -371,7 +380,7 @@ function filtros() {
   let h = `<input type="search" data-f="q" value="${esc(f.q)}" placeholder="${{criadores:"Buscar criador, telefone, observação, SKU", produtos:"Buscar SKU ou nome", videos:"Buscar vídeo, criador ou produto", casos:"Buscar produto, SKU ou pedido"}[aba]}">`;
   if (aba === "criadores") {
     const cats = [...new Set(C.flatMap(c => c.categorias))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-    h += chips("sit", ["Vendeu", "Vendeu antes", "Posta e não vendeu", "Só na vitrine"]) +
+    h += (EDITA ? `<button class="btn" id="novaCri">+ Adicionar criadora</button>` : "") + chips("sit", ["Vendeu", "Vendeu antes", "Posta e não vendeu", "Só na vitrine"].concat(conta["Adicionada à mão"] || f.sit === "Adicionada à mão" ? ["Adicionada à mão"] : [])) +
       `<select data-f="cat">${op("", "Todo assunto", f.cat)}${cats.map(c => op(c, c, f.cat)).join("")}</select>
        <select data-f="con">${op("", "Todo contato", f.con)}${op("com", "Com telefone", f.con)}${op("sem", "Sem telefone", f.con)}${op("amo", "Com amostra enviada", f.con)}${D.situacoes_contato.filter(Boolean).map(s => op(s, s, f.con)).join("")}</select>
        <select data-f="ia">${op("", "IA: todos", f.ia)}${op("Sim", "Usa IA", f.ia)}${op("Não", "Não usa IA", f.ia)}${op("?", "IA não marcado", f.ia)}</select>
@@ -398,7 +407,7 @@ function resumo() {
   const barras = (l, k, nome, ir) => { const m = Math.max(...l.map(x => x[k]), 1); return l.length ? l.map(x => `<button class="barra" data-ir="${ir}" data-id="${esc(x.id)}" title="${esc(nome(x))}"><span class="corta">${ir === "produtos" ? foto(x) : ""}${esc(nome(x))}</span><span class="medida"><i style="width:${(x[k] / m * 70).toFixed(1)}%"></i>${rs(x[k])}</span></button>`).join("") : `<div class="sub">Nada no período.</div>`; };
   const linhas = (l, nome, v, ir) => l.length ? l.map(x => `<button class="linha" data-ir="${ir}" data-id="${esc(x.id)}" title="${esc(nome(x))}"><span class="corta">${ir === "produtos" || ir === "casos" ? foto(x) : ""}${esc(nome(x))}</span><span class="v">${v(x)}</span></button>`).join("") : `<div class="sub">Nenhum agora.</div>`;
   const quadro = (t, s, h, cls) => `<section class="quadro ${cls || ""}"><h2>${t}</h2><span class="sub">${s}</span>${h}</section>`, por = k => (x, y) => (y[k] || 0) - (x[k] || 0);
-  const chamar = vend.filter(c => !c.telefone && !c.contato && editavel(c)).sort(por("gmvP")).slice(0, 8), oferecer = P.filter(p => p.alertas.includes("Converte bem, falta vídeo") && p.estoque > 0).sort(por("gmv")).slice(0, 8);
+  const chamar = vend.filter(c => !c.telefone && !c.contato).sort(por("gmvP")).slice(0, 8), oferecer = P.filter(p => p.alertas.includes("Converte bem, falta vídeo") && p.estoque > 0).sort(por("gmv")).slice(0, 8);
   const devolve = P.filter(p => p.alertas.includes("Devolve muito")).sort(por("devolvidos")).slice(0, 8), tenta = C.filter(c => c.situacao === "Posta e não vendeu" && c.viewsP > 0).sort(por("viewsP")).slice(0, 8);
   const urgente = D.casos.filter(x => x.nossa).sort((x, y) => x.prazoOrd - y.prazoOrd);
   $("#resumo").innerHTML = `<div class="kpis">${!FIN ? "" : kpi("Vendas no período", rs(L[0]), seta(var_), "Sem pedido cancelado")}${!FIN ? "" : kpi("Margem", pc(mc), sm(mcAnt == null ? "na conta da precificação" : `${pc(mcAnt)} nos ${txt}`), "MC: preço − custo da precificação − comissão da faixa − taxa por item. Só itens com custo (" + pc(div(L[4], L[0])) + " das vendas)" + (L[5] > 0 ? ". Em " + pc(div(L[5], L[4])) + " delas o custo é o de hoje, não o da época da venda" : ""))}
@@ -452,7 +461,7 @@ function abrir(id) {
   if (aba === "criadores") {
     const c = porC[id], vs = V.filter(v => v.handle === c.handle && v.noPeriodo).sort((a, b) => b.views - a.views), zap = c.telefone.replace(/\D/g, "");
     h += `<h2>@${esc(c.handle)}</h2><div class="sub">${esc(c.nome)} · ${num(c.seguidores)} seguidores · ${esc(c.cats) || "sem assunto"}</div>
-      <p><a target="_blank" rel="noopener" href="${linkC(c.handle)}">Perfil no TikTok</a>${editavel(c) ? ` · <a target="_blank" rel="noopener" href="https://affiliate.tiktok.com/affiliate/creator/detail?cid=${esc(c.id)}&shop_region=BR">Ficha na Central</a>` : ""}${zap.length >= 10 ? ` · <a target="_blank" rel="noopener" href="https://wa.me/${zap.length <= 11 ? "55" + zap : zap}">WhatsApp</a>` : ""}</p>
+      <p><a target="_blank" rel="noopener" href="${linkC(c.handle)}">Perfil no TikTok</a>${temId(c) ? ` · <a target="_blank" rel="noopener" href="https://affiliate.tiktok.com/affiliate/creator/detail?cid=${esc(c.id)}&shop_region=BR">Ficha na Central</a>` : ""}${zap.length >= 10 ? ` · <a target="_blank" rel="noopener" href="https://wa.me/${zap.length <= 11 ? "55" + zap : zap}">WhatsApp</a>` : ""}</p>
       ${c.amostras ? `<p><b>Amostras enviadas por fora:</b> ${esc(c.amostras)}</p>` : ""}
       <div class="tiles">${tile(rs(c.gmvP), "vendas " + per)}${tile(num(c.itensP), "itens")}${tile(pc(c.comissaoPc), "comissão")}${tile(num(c.viewsP), "views")}${tile(pc(c.conversaoP), "conversão")}</div>
       <h3>Nossos produtos na vitrine (${c.vitrine_lida ? num(c.produtos.length) : (c.vitrine == null ? "não lidos" : num(c.vitrine) + ", ainda não lidos")})</h3>` +
@@ -510,9 +519,49 @@ async function salvar(el) {
   if ((porC[id][campo] || "") === valor) return;
   el.classList.remove("ok", "falhou");
   try {
-    const j = await gravarContato(id, campo, valor);
-    porC[id][campo] = j[campo]; el.classList.add("ok"); el.title = "Salvo";
+    const j = await gravarContato(chaveC(porC[id]), campo, valor);
+    contatos[chaveC(porC[id])] = j; porC[id][campo] = j[campo]; el.classList.add("ok"); el.title = "Salvo";
   } catch (e) { el.classList.add("falhou"); el.title = "Não salvou: " + e.message; }
+}
+
+// ------------------------------------------------- adicionar criadora à mão (17/12/2026)
+// aceita @usuario, usuario ou o link do perfil; devolve "" se não der para saber quem é
+function lerArroba(t) {
+  t = t.trim(); const m = t.match(/tiktok\.com\/@([\w.]+)/i) || t.match(/^@?([\w.]+)$/);
+  const h = m ? m[1].toLowerCase() : ""; return /^[a-z0-9._]{2,30}$/.test(h) && !/tiktok\.com/.test(h) ? h : "";
+}
+function novaCriadora() {
+  const g = $("#gaveta");
+  g.innerHTML = `<button class="x" data-fecha>Fechar</button><h2>Adicionar criadora</h2><div class="sub">Quando ela vender ou postar, os números entram sozinhos na mesma linha.</div>
+    <form id="formCri"><label>@ ou link do perfil<input name="quem" required autocomplete="off" placeholder="@usuario"></label>
+    <label>Telefone<input name="telefone" maxlength="40" autocomplete="off"></label>
+    <label>Contato<select name="contato">${D.situacoes_contato.map(s => `<option>${esc(s)}</option>`).join("")}</select></label>
+    <label>Observação<input name="obs" maxlength="500" autocomplete="off"></label>
+    <label>Amostras enviadas (SKU)<input name="amostras" maxlength="300" autocomplete="off"></label>
+    <button class="btn">Adicionar</button><p role="alert"></p></form>`;
+  g.style.display = "block"; g.scrollTop = 0; g.querySelector("input").focus();
+}
+function mostrarCriador(h) {
+  F.criadores = {q: "@" + h, sit:"", cat:"", con:"", seg:"", prod:"", ia:""}; irPara("criadores");
+}
+async function adicionarCriadora(form) {
+  const p = form.querySelector("p"), b = form.querySelector("button"), h = lerArroba(form.quem.value);
+  p.textContent = "";
+  if (!h) return p.textContent = "Não reconheci o @. Escreva como aparece no perfil (ex.: @deborasantos299) ou cole o link completo do perfil.";
+  const ja = D.criadores.find(c => c.handle.toLowerCase() === h);
+  if (ja && !form.dataset.parcial) return ja.nossa ? p.textContent = "Essa é a nossa própria conta." : (mostrarCriador(ja.handle), alert(`@${ja.handle} já está no painel. Anote direto na linha dela.`));
+  b.disabled = true;
+  try {
+    // o telefone vai sempre, mesmo vazio: é ele que cria a linha
+    for (const campo of ["telefone", "contato", "obs", "amostras"]) {
+      const v = form[campo].value.trim(); if (campo !== "telefone" && !v) continue;
+      const j = await gravarContato("@" + h, campo, v); contatos["@" + h] = j;
+      let c = D.criadores.find(x => x.handle.toLowerCase() === h);
+      if (!c) { c = criadorManual(h); c.cats = ""; D.criadores.push(c); C.push(c); porC[c.id] = c; porH[h] = c; form.dataset.parcial = "1"; }
+      Object.assign(c, j);
+    }
+    calcular(); mostrarCriador(h);
+  } catch (e) { p.textContent = "Não salvou tudo: " + e.message + ". Clique em Adicionar de novo."; b.disabled = false; }
 }
 
 async function baixar() {
@@ -546,6 +595,7 @@ document.addEventListener("click", e => {
   if (el("button[data-anu]")) return pedirAnuncio(el("tr").dataset.id, el("button[data-anu]").dataset.anu);
   if (el("[data-ir]")) { const b = el("[data-ir]").dataset, id = b.id; irPara(b.ir); return abrir(id); }
   if (el("#baixar")) return baixar();
+  if (el("#novaCri")) return novaCriadora();
   if (el("#mais")) { mostra += 400; return tabela(); }
   if (el("[data-fecha]")) return $("#gaveta").style.display = "none";
   if (el("[data-chip]")) { const c = el("[data-chip]").dataset; F[aba][c.chip] = F[aba][c.chip] === c.v && aba !== "casos" ? "" : c.v; return tudo(); }
@@ -561,6 +611,7 @@ document.addEventListener("change", e => {
   if (e.target.id === "atalho") return atalho(e.target.value);
   if (e.target.id === "de" || e.target.id === "ate") { if (!$("#de").value || !$("#ate").value) return; $("#atalho").value = "livre"; definirPeriodo(idxDe($("#de").value), idxDe($("#ate").value)); }
 });
+document.addEventListener("submit", e => { if (e.target.id === "formCri") { e.preventDefault(); adicionarCriadora(e.target); } });
 let espera;
 document.addEventListener("input", e => { if (e.target.matches("input[data-f]")) { F[aba][e.target.dataset.f] = e.target.value; clearTimeout(espera); espera = setTimeout(() => { mostra = 200; tabela(); }, 200); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#gaveta").style.display = "none"; if (e.key === "Enter" && e.target.dataset.c) e.target.blur(); });
