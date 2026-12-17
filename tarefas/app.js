@@ -34,7 +34,7 @@ const ABAS = { hoje: "Hoje", tarefas: "Tarefas", projetos: "Projetos", olho: "De
 const PARADO = 7;                                      // dias sem movimento para o projeto subir como "parado"
 
 const S = { itens: new Map(), hist: [], pronto: false, aba: "hoje", tela: null, histModo: "feitas", busca: "", aberto: null, sel: null,
-            tipoNovo: "tarefa", dataNova: "", ultimoHist: null, novos: new Set(), pilha: [], ignoraPop: 0, email: "" };
+            tipoNovo: "tarefa", dataNova: "", ultimoHist: null, anexos: new Map(), fila: [], novos: new Set(), pilha: [], ignoraPop: 0, email: "" };
 
 /* ------------------------------------------------------------------ entrada e saída */
 function mostrarLogin(msg) {
@@ -94,6 +94,8 @@ function aplicar(dados, doCache) {
   if (!dados) return;
   S.itens = new Map(dados.itens.map(i => [i.id, i]));
   S.hist = dados.historico || [];
+  S.anexos = new Map();
+  for (const x of dados.anexos || []) { if (!S.anexos.has(x.item_id)) S.anexos.set(x.item_id, []); S.anexos.get(x.item_id).push(x); }
   S.pronto = true;
   if (!doCache) { try { localStorage.setItem("tarefas_cache", JSON.stringify({ email: S.email, dados })); } catch (e) {} }
   render();
@@ -168,6 +170,8 @@ async function gravar(nome, args, o = {}) {
   }
   const d = r.data || {};
   if (d.item) { if (d.item.apagado_em) S.itens.delete(d.item.id); else S.itens.set(d.item.id, d.item); }
+  if (d.anexo) { const l = (S.anexos.get(d.anexo.item_id) || []).filter(x => x.id !== d.anexo.id); S.anexos.set(d.anexo.item_id, [...l, d.anexo]); }
+  if (d.anexo_tirado) for (const [k, l] of S.anexos) S.anexos.set(k, l.filter(x => x.id !== d.anexo_tirado));
   if (d.hist) { S.ultimoHist = d.hist; if (o.msg) toast(o.msg, { hist: d.hist }); }
   render();
   agendar(400);
@@ -217,6 +221,156 @@ function toast(texto, o = {}) {
 }
 $("#toast").addEventListener("click", e => { const b = e.target.closest("[data-desfaz]"); if (b) { $("#toast").hidden = true; desfazer(Number(b.dataset.desfaz)); } });
 
+/* ------------------------------------------------------------------ anexos: foto e áudio */
+const anexosDe = id => S.anexos.get(id) || [];
+const ehFoto = x => /^image\//.test(x.tipo), ehAudio = x => /^audio\//.test(x.tipo);
+const duracao = s => { s = Math.max(0, Math.round(Number(s) || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const tipoLimpo = t => String(t || "").split(";")[0].trim().toLowerCase();
+const agoraCurto = () => new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).replace(",", "");
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "image/heic": "heic", "image/heif": "heif",
+              "audio/webm": "webm", "audio/mp4": "m4a", "audio/x-m4a": "m4a", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/ogg": "ogg",
+              "audio/wav": "wav", "audio/x-wav": "wav", "audio/3gpp": "3gp", "audio/amr": "amr" };
+const POR_EXT = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", heic: "image/heic", heif: "image/heif",
+                  m4a: "audio/mp4", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", webm: "audio/webm", aac: "audio/aac", amr: "audio/amr" };
+const LIMITE_ANEXO = 25 * 1024 * 1024;
+const resumoAnexos = l => { const f = l.filter(ehFoto).length, a = l.length - f; return [f ? "📷 " + f : "", a ? "🎤 " + a : ""].filter(Boolean).join("  "); };
+
+// O arquivo é privado: a tela pede ao banco um endereço que vale 1 hora e guarda por 50 minutos.
+const enderecos = new Map();
+function enderecoDe(caminho) {
+  const c = enderecos.get(caminho);
+  if (c && c.ate > Date.now()) return c.p;
+  const p = sb.storage.from("tarefas").createSignedUrl(caminho, 3600).then(r => { if (r.error || !r.data) throw r.error || new Error("sem endereço"); return r.data.signedUrl; });
+  enderecos.set(caminho, { p, ate: Date.now() + 50 * 60000 });
+  p.catch(() => enderecos.delete(caminho));
+  return p;
+}
+function hidratar(raiz) {
+  for (const el of $$("[data-cam]", raiz)) {
+    if (el.dataset.pronto === el.dataset.cam) continue;
+    el.dataset.pronto = el.dataset.cam;
+    enderecoDe(el.dataset.cam).then(u => { el.src = u; }).catch(() => { el.dataset.pronto = ""; el.closest(".foto, .audio").classList.add("falhou"); });
+  }
+}
+
+async function prepararFoto(arq, tipo) {                // foto de celular vem enorme: reduz para 1600 px antes de enviar
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(tipo) || !self.createImageBitmap) return { blob: arq, tipo };
+  try {
+    const bmp = await createImageBitmap(arq, { imageOrientation: "from-image" });
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+    if (blob && (blob.size < arq.size || !/^image\/(jpeg|png|webp)$/.test(tipo))) return { blob, tipo: "image/jpeg" };
+  } catch (e) {}
+  return { blob: arq, tipo };
+}
+async function arquivoParaAnexo(arq) {
+  const tipo = tipoLimpo(arq.type) || POR_EXT[(arq.name.split(".").pop() || "").toLowerCase()] || "";
+  if (!/^(image|audio)\//.test(tipo)) { toast("Só dá para anexar foto ou áudio.", { erro: true }); return null; }
+  const a = tipo.startsWith("image/") ? await prepararFoto(arq, tipo) : { blob: arq, tipo };
+  if (a.blob.size > LIMITE_ANEXO) { toast("Arquivo grande demais (o limite é 25 MB).", { erro: true }); return null; }
+  return { ...a, nome: tipo.startsWith("image/") ? "Foto de " + agoraCurto() : (arq.name || "Áudio de " + agoraCurto()) };
+}
+
+async function anexar(id, a, o = {}) {
+  const tipo = tipoLimpo(a.tipo), ext = EXT[tipo] || (tipo.startsWith("image/") ? "jpg" : "m4a");
+  const sorte = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(16) + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2)).replace(/-/g, "").slice(0, 24);
+  const caminho = `${id}/${sorte}.${ext}`;
+  toast(tipo.startsWith("image/") ? "Enviando a foto…" : "Enviando o áudio…");
+  let r;
+  try { r = await sb.storage.from("tarefas").upload(caminho, a.blob, { contentType: tipo, upsert: false, cacheControl: "3600" }); } catch (e) { r = { error: e }; }
+  if (r.error) { toast("O arquivo não subiu. " + traduz(r.error), { erro: true }); return null; }
+  try { enderecos.set(caminho, { p: Promise.resolve(URL.createObjectURL(a.blob)), ate: Date.now() + 50 * 60000 }); } catch (e) {}
+  return gravar("tarefas_anexar", { p_id: id, p: { caminho, tipo, nome: a.nome || "", tamanho: a.blob.size, segundos: a.segundos || null } },
+    { msg: o.msg || (tipo.startsWith("image/") ? "Foto anexada" : "Áudio anexado") });
+}
+function tirarAnexo(id) {
+  return gravar("tarefas_tirar_anexo", { p_anexo: id }, { msg: "Anexo tirado",
+    otimista: () => { const antes = new Map(S.anexos); for (const [k, l] of S.anexos) S.anexos.set(k, l.filter(x => x.id !== id)); return () => { S.anexos = antes; }; } });
+}
+
+function htmlAnexos(id) {
+  const l = anexosDe(id), fotos = l.filter(ehFoto), audios = l.filter(ehAudio);
+  return (fotos.length ? `<div class="fotos">${fotos.map(x => `<span class="foto"><img data-cam="${esc(x.caminho)}" data-ver alt="${esc(x.nome || "foto")}">
+      <button type="button" data-tira-anexo="${x.id}" aria-label="Tirar a foto">✕</button></span>`).join("")}</div>` : "")
+    + audios.map(x => `<div class="audio"><audio controls preload="none" data-cam="${esc(x.caminho)}"></audio>
+      <span class="quando">${x.segundos ? duracao(x.segundos) + " · " : ""}${horaCurta(x.criado_em)}</span>
+      <button type="button" data-tira-anexo="${x.id}" aria-label="Tirar o áudio">✕</button></div>`).join("");
+}
+const htmlBotoesAnexo = destino => `<div class="bts-anexo"><label class="bt-anexo">📷 Foto<input type="file" accept="image/*" multiple hidden data-foto="${destino}"></label>
+  <button type="button" class="bt-anexo" data-gravar="${destino}">🎤 Gravar áudio</button><input type="file" accept="audio/*" hidden data-audio="${destino}"></div>`;
+
+// Gravar áudio pelo microfone. Uma gravação por vez; para sozinha em 10 minutos.
+let grav = null;
+const podeGravar = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && self.MediaRecorder);
+async function comecarGravacao(destino) {              // destino: o número do item, ou "novo" (a tarefa que ainda vai nascer)
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { return toast(e && e.name === "NotFoundError" ? "Não achei microfone neste aparelho." : "O navegador não liberou o microfone. Libere e tente de novo.", { erro: true }); }
+  if (grav) { stream.getTracks().forEach(t => t.stop()); return; }
+  const mime = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find(m => MediaRecorder.isTypeSupported(m));
+  let rec;
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+  catch (e) { stream.getTracks().forEach(t => t.stop()); return toast("Este navegador não grava áudio.", { erro: true }); }
+  const g = grav = { rec, destino, pedacos: [], t0: Date.now(), relogio: null, descartar: false };
+  g.fim = new Promise(pronto => {
+    rec.ondataavailable = e => { if (e.data && e.data.size) g.pedacos.push(e.data); };
+    rec.onstop = async () => {
+      clearInterval(g.relogio); stream.getTracks().forEach(t => t.stop());
+      if (grav === g) grav = null;
+      const tipo = tipoLimpo(rec.mimeType || mime || "audio/webm"), segundos = (Date.now() - g.t0) / 1000;
+      const blob = new Blob(g.pedacos, { type: tipo });
+      pintaGravacao();
+      if (!g.descartar && blob.size && segundos >= 0.7) {
+        const a = { blob, tipo, nome: "Áudio de " + agoraCurto(), segundos };
+        if (destino === "novo") { S.fila.push(a); pintaFila(); } else await anexar(destino, a);
+      } else if (!g.descartar) toast("Gravação curta demais: não guardei.");
+      pronto();
+    };
+  });
+  rec.start(1000);
+  g.relogio = setInterval(() => { pintaGravacao(); if (Date.now() - g.t0 > 10 * 60000) pararGravacao(); }, 500);
+  pintaGravacao(); pintaFila();
+}
+async function pararGravacao(descartar) { const g = grav; if (!g) return; g.descartar = !!descartar; try { g.rec.stop(); } catch (e) {} await g.fim; }
+function pintaGravacao() {
+  for (const b of $$("[data-gravar]")) {
+    const meu = !!grav && String(grav.destino) === b.dataset.gravar;
+    b.classList.toggle("gravando", meu);
+    b.textContent = meu ? `■ Parar  ${duracao((Date.now() - grav.t0) / 1000)}` : "🎤 Gravar áudio";
+    b.disabled = !!grav && !meu;
+  }
+}
+function pintaFila() {
+  $("#novo-fila").innerHTML = S.fila.map((a, n) => `<span class="et azul">${a.tipo.startsWith("image/") ? "📷 foto" : "🎤 áudio" + (a.segundos ? " " + duracao(a.segundos) : "")}
+    <button type="button" data-tira-fila="${n}" aria-label="Tirar">✕</button></span>`).join("");
+  $("#novo").classList.toggle("cheio", !!$("#novo-titulo").value || S.fila.length > 0 || !!(grav && grav.destino === "novo"));
+}
+document.addEventListener("change", async e => {
+  const el = e.target;
+  if (!el.matches || !el.matches("[data-foto], [data-audio]")) return;
+  const destino = el.dataset.foto || el.dataset.audio, arqs = [...el.files];
+  el.value = "";
+  for (const arq of arqs) {
+    const a = await arquivoParaAnexo(arq);
+    if (!a) continue;
+    if (destino === "novo") { S.fila.push(a); pintaFila(); } else await anexar(Number(destino), a);
+  }
+});
+document.addEventListener("click", e => {
+  let b;
+  if ((b = e.target.closest("[data-gravar]"))) {
+    if (grav) return pararGravacao();
+    if (!podeGravar()) { const arq = $("[data-audio]", b.parentElement); return arq && arq.click(); }   // aparelho que não grava na página: escolhe um arquivo
+    return comecarGravacao(b.dataset.gravar === "novo" ? "novo" : Number(b.dataset.gravar));
+  }
+  if ((b = e.target.closest("[data-tira-anexo]"))) return tirarAnexo(Number(b.dataset.tiraAnexo));
+  if ((b = e.target.closest("[data-tira-fila]"))) { S.fila.splice(Number(b.dataset.tiraFila), 1); return pintaFila(); }
+  if ((b = e.target.closest("img[data-ver]")) && b.src) return abrirCaixa(`<img class="foto-grande" src="${esc(b.src)}" alt="">
+    <p style="margin-top:10px;text-align:right"><button type="button" data-fecha-caixa>Fechar</button></p>`);
+});
+
 /* ------------------------------------------------------------------ as listas */
 const todos = () => [...S.itens.values()];
 const projetoParado = p => p.estado === "ativo" && (!p.movimento_em || diasEntre(diaDe(p.movimento_em), hoje()) >= PARADO);
@@ -254,6 +408,7 @@ function etiquetasTarefa(i) {
   if (i.repeticao) et.push(["", "↻ " + REP[i.repeticao]]);
   const p = i.projeto_id && S.itens.get(i.projeto_id);
   if (p) et.push(["", "▤ " + corta(p.titulo, 28)]);
+  if (anexosDe(i.id).length) et.push(["", resumoAnexos(anexosDe(i.id))]);
   return et;
 }
 const htmlEt = et => et.length ? `<div class="meta">${et.map(([c, t]) => `<span class="et ${c}">${esc(t)}</span>`).join("")}</div>` : "";
@@ -283,6 +438,7 @@ function htmlProjeto(i) {
   if (i.movimento_em) et.push(["", "mov. " + dataCurta(diaDe(i.movimento_em))]);
   const n = todos().filter(t => t.tipo === "tarefa" && t.projeto_id === i.id && t.estado !== "feita").length;
   if (n) et.push(["", pl(n, "tarefa aberta", "tarefas abertas")]);
+  if (anexosDe(i.id).length) et.push(["", resumoAnexos(anexosDe(i.id))]);
   const duv = s => /^a confirmar/i.test(s || "") ? " duvida" : "";
   return `<div class="${classes(i)}" data-id="${i.id}" tabindex="-1"><span class="sinal">▤</span>
     <div class="corpo"><div class="tit">${esc(i.titulo)}</div>
@@ -396,6 +552,8 @@ function descreve(h) {
   else if (h.acao === "pegar") o = "pegou para fazer";
   else if (h.acao === "apagar") o = "apagou";
   else if (h.acao === "desfazer") o = "desfez uma mudança";
+  else if (h.acao === "anexar") o = /^audio/.test(d.anexo_tipo || "") ? "anexou um áudio" : "anexou uma foto";
+  else if (h.acao === "tirar_anexo") o = /^audio/.test(a.anexo_tipo || "") ? "tirou um áudio" : "tirou uma foto";
   else if ("triagem" in d && d.triagem === false) o = "triagem: " + ({ ativo: "continua", pausado: "pausa", encerrado: "encerra" }[d.estado] || "continua");
   else if (d.estado) o = `passou para “${ESTADO[d.estado] || d.estado}”` + (d.esperando ? `: ${corta(d.esperando, 160)}` : "");
   else {
@@ -549,23 +707,30 @@ $("#novo").addEventListener("click", e => {
   const d = e.target.closest("#novo-data button"); if (d) { dataNova(d.dataset.d === "" ? "" : maisDias(Number(d.dataset.d))); $("#novo-titulo").focus(); }
 });
 $("#novo-data-livre").addEventListener("change", e => dataNova(e.target.value));
-$("#novo-titulo").addEventListener("input", e => $("#novo").classList.toggle("cheio", !!e.target.value));
+$("#novo-titulo").addEventListener("input", () => pintaFila());
 $("#novo-fechar").addEventListener("click", () => fecharNovo());
 $("#fundo").addEventListener("click", () => fecharNovo());
 $("#fab").addEventListener("click", () => abrirNovo(S.aba === "projetos" ? "projeto" : S.aba === "olho" ? "olho" : "tarefa"));
 $("#novo").addEventListener("submit", async e => {
   e.preventDefault();
-  const el = $("#novo-titulo"), titulo = el.value.trim();
-  if (!titulo) return el.focus();
-  const tipo = S.tipoNovo, campos = { tipo, titulo };
+  if (grav && grav.destino === "novo") await pararGravacao();          // gravando: fecha a gravação e leva junto
+  const el = $("#novo-titulo"), tipo = S.tipoNovo, fila = S.fila.splice(0);
+  let titulo = el.value.trim();
+  if (!titulo && !fila.length) return el.focus();
+  if (!titulo) titulo = (fila.some(a => a.tipo.startsWith("audio/")) ? "Áudio de " : "Foto de ") + agoraCurto();   // só gravou ou fotografou: nasce com a data
+  const campos = { tipo, titulo };
   if (tipo === "tarefa") { if (S.dataNova) campos.data = S.dataNova; if ($("#novo-rep").value) campos.repeticao = $("#novo-rep").value; }
   if (tipo === "projeto") campos.com_quem = "eu";
   if (tipo === "olho") campos.rever_em = maisDias(7);
-  el.value = ""; $("#novo").classList.remove("cheio"); dataNova(""); $("#novo-rep").value = "";
+  el.value = ""; dataNova(""); $("#novo-rep").value = ""; pintaFila();
   el.focus();
   const d = await criar(campos, { msg: tipo === "tarefa" ? "Tarefa criada" : tipo === "projeto" ? "Projeto criado" : "De olho criado · rever em " + dataCurta(maisDias(7)) });
-  if (d && d.item && tipo !== "tarefa") { fecharNovo(); abrirDetalhe(d.item.id, tipo === "projeto" ? "onde_parou" : "mudou"); }
-  else if (d && d.item && celular()) { S.aba = S.aba === "tarefas" ? "tarefas" : "hoje"; render(); }
+  if (!d || !d.item) { S.fila.unshift(...fila); return pintaFila(); }    // não gravou: os anexos voltam para a fila
+  if (tipo !== "tarefa") { fecharNovo(); abrirDetalhe(d.item.id, tipo === "projeto" ? "onde_parou" : "mudou"); }
+  else if (celular()) { S.aba = S.aba === "tarefas" ? "tarefas" : "hoje"; render(); }
+  let foram = 0;
+  for (const a of fila) if (await anexar(d.item.id, a)) foram++;
+  if (fila.length) toast(foram === fila.length ? `Tarefa criada com ${pl(foram, "anexo", "anexos")}` : `Tarefa criada, mas ${pl(fila.length - foram, "anexo não subiu", "anexos não subiram")}`, { erro: foram !== fila.length });
 });
 
 /* ------------------------------------------------------------------ detalhe (grava sozinho, campo a campo) */
@@ -578,7 +743,8 @@ function esqueleto(i) {
     <span class="tipo">${TIPO[i.tipo]}</span><span class="salvo" id="d-salvo">salvo ✓</span><button type="button" class="perigo" data-apagar>Apagar</button></div>`;
   const tit = `<div class="det-tit">${i.tipo === "tarefa" ? `<button type="button" class="marcar" id="d-marcar" data-marcar="${i.id}"></button>` : `<span class="sinal">${i.tipo === "projeto" ? "▤" : "◉"}</span>`}
     <textarea data-campo="titulo" rows="1" maxlength="300" aria-label="Título"></textarea></div><div id="d-avisos"></div>`;
-  const obs = `<div class="campo"><label for="d-obs">Observação</label><textarea id="d-obs" data-campo="obs" placeholder="Escreva aqui…"></textarea></div>`;
+  const obs = `<div class="campo"><label for="d-obs">Observação</label><textarea id="d-obs" data-campo="obs" placeholder="Escreva aqui…"></textarea></div>
+    <div class="campo"><span class="rot">Fotos e áudios</span><div id="d-anexos"></div>${htmlBotoesAnexo(i.id)}</div>`;
   const fim = `<div class="campo"><span class="rot">Mudanças</span><div class="mudancas" id="d-mud"></div></div><div class="rodape-det"><span id="d-meta"></span></div>`;
   let meio;
   if (i.tipo === "tarefa") meio = obs + `
@@ -620,6 +786,7 @@ function abrirDetalhe(id, foco) {
 function fecharDetalhe(dePop) {
   if (S.aberto == null) return;
   descarrega();
+  if (grav && grav.destino === S.aberto) pararGravacao();               // fechou gravando: guarda o que gravou
   S.aberto = null; det.hidden = true; det.innerHTML = "";
   if (!dePop) desempilha("detalhe");
 }
@@ -666,6 +833,9 @@ function atualizaDetalhe(primeira) {
     if (olhoVence(i)) avisos += `<div class="campo"><div class="bloco espera"><b>Dia de rever.</b> Anote o que mudou (ou não) e escolha a próxima data.</div></div>`;
   }
   $("#d-avisos", det).innerHTML = avisos;
+  const ax = $("#d-anexos", det), chave = "a" + anexosDe(i.id).map(x => x.id).join(",");      // só redesenha se mudou: não corta o áudio tocando
+  if (ax.dataset.chave !== chave) { ax.dataset.chave = chave; ax.innerHTML = htmlAnexos(i.id); hidratar(ax); }
+  pintaGravacao();
   const hs = S.hist.filter(h => h.item_id === i.id);
   $("#d-mud", det).innerHTML = hs.map(h => htmlMud(h, false)).join("") || `<div class="vazio">Sem mudanças.</div>`;
   $("#d-meta", det).textContent = `criado em ${dataCurta(diaDe(i.criado_em))} por ${i.criado_por === "code" ? "Code" : "você"}`;

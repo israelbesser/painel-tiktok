@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/favicon.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
-<link rel="stylesheet" href="app.css?v=1">
+<link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
 
@@ -51,6 +51,11 @@
           <option value="">Não repete</option><option value="diaria">Todo dia</option><option value="uteis">Dias úteis</option>
           <option value="semanal">Toda semana</option><option value="mensal">Todo mês</option>
         </select>
+        <div class="novo-anexos">
+          <div class="bts-anexo"><label class="bt-anexo">📷 Foto<input type="file" accept="image/*" multiple hidden data-foto="novo"></label>
+            <button type="button" class="bt-anexo" data-gravar="novo">🎤 Gravar áudio</button><input type="file" accept="audio/*" hidden data-audio="novo"></div>
+          <div id="novo-fila" class="fila"></div>
+        </div>
       </div>
       <button type="submit" class="primario">Adicionar</button>
     </form>
@@ -93,6 +98,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

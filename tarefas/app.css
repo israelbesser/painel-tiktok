@@ -135,6 +135,31 @@ details.grupo > summary::-webkit-details-marker { display: none; }
 .cartao .tres .encerra { background: var(--faixa); color: var(--suave); }
 .dia { font-size: 12.5px; font-weight: 700; color: var(--suave); text-transform: uppercase; letter-spacing: .04em; padding: 14px 4px 4px; }
 
+/* anexos: foto e áudio */
+.bts-anexo { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.campo .bts-anexo { margin-top: 8px; }
+.bt-anexo { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--linha); border-radius: 20px; background: #fff;
+  font-size: 13.5px; color: var(--texto); cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bt-anexo:hover { background: var(--faixa); }
+.bt-anexo.gravando { background: var(--vermelho); border-color: var(--vermelho); color: #fff; font-weight: 700; }
+.bt-anexo:disabled { opacity: .45; cursor: default; }
+.fotos { display: flex; flex-wrap: wrap; gap: 8px; }
+.foto { position: relative; width: 92px; height: 92px; border-radius: 10px; overflow: hidden; background: var(--faixa); border: 1px solid var(--linha); }
+.foto img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
+.foto img:not([src]) { visibility: hidden; }
+.foto.falhou::after, .audio.falhou::after { content: "não abriu"; font-size: 12px; color: var(--vermelho); }
+.foto.falhou::after { position: absolute; inset: 0; display: grid; place-items: center; }
+.foto button { position: absolute; top: 3px; right: 3px; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 0; background: rgba(16, 24, 40, .62); color: #fff; font-size: 12px; line-height: 1; }
+.audio { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.audio audio { flex: 1; min-width: 0; height: 40px; }
+.audio .quando { font-size: 12.5px; color: var(--suave); white-space: nowrap; }
+.audio button, .fila button { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--linha); background: #fff; color: var(--suave); font-size: 12px; line-height: 1; flex: none; }
+.fila { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.fila .et { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; font-size: 13px; }
+.fila button { width: 22px; height: 22px; border: 0; background: transparent; color: inherit; }
+.novo-anexos { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.foto-grande { max-width: 100%; max-height: 78vh; display: block; margin: 0 auto; border-radius: 8px; }
+#ajuda > div:has(.foto-grande) { max-width: min(96vw, 1100px); padding: 12px; }
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(24px + var(--baixo)); z-index: 60; background: #1d2330; color: #fff;
          border-radius: 10px; padding: 10px 12px 10px 16px; display: flex; align-items: center; gap: 12px; box-shadow: var(--sombra); max-width: calc(100vw - 24px); }
 #toast button { background: transparent; border: 1px solid #55607a; color: #9db8ff; font-weight: 700; padding: 5px 11px; white-space: nowrap; }
@@ -154,7 +179,7 @@ kbd { font: 12.5px/1 ui-monospace, Consolas, monospace; background: var(--faixa)
   #novo { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 420px; position: relative; }
   #novo #novo-titulo { flex: 1; padding: 9px 12px; font-size: 15.5px; }
   /* data e repetição: uma faixa que desce do campo enquanto se escreve, sem espremer o campo */
-  #novo .novo-extras { display: flex; align-items: center; gap: 10px; position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px);
+  #novo .novo-extras { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 6px);
     background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 8px 10px; box-shadow: 0 8px 24px rgba(20, 30, 50, .12); }
   #novo .novo-extras input[type=date] { width: auto; padding: 5px 8px; font-size: 13.5px; }
   #novo select { width: auto; padding: 6px 8px; font-size: 13.5px; color: var(--suave); }
@@ -217,6 +242,8 @@ kbd { font: 12.5px/1 ui-monospace, Consolas, monospace; background: var(--faixa)
   .chips input[type=date] { font-size: 15.5px; padding: 8px 10px; }
   #novo .novo-extras { display: flex; flex-direction: column; gap: 10px; } #novo:not(.tarefa) .novo-extras { display: none; }
   #novo select { font-size: 16px; padding: 10px; }
+  .bt-anexo { padding: 10px 16px; font-size: 15.5px; } .foto { width: 104px; height: 104px; } .foto button { width: 30px; height: 30px; font-size: 14px; }
+  .audio button { width: 34px; height: 34px; } .fila .et { font-size: 15px; } .fila button { width: 30px; height: 30px; }
   #novo button.primario { font-size: 17px; padding: 13px; }
 
   /* detalhe: tela cheia, observação logo em cima (dá para escrever com o teclado aberto) */

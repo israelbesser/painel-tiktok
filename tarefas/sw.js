@@ -1,8 +1,8 @@
 /* Deixa o app instalável e faz ele abrir mesmo sem sinal (mostra a última leitura; gravar pede internet).
    Sempre tenta a rede primeiro: versão nova no ar aparece no próximo abrir, sem limpar nada.
    Só guarda os arquivos do próprio app; nada do Supabase passa por aqui. */
-const CACHE = "tarefas-v1";
-const CASCA = ["./", "app.css?v=1", "app.js?v=1", "config.js", "vendor/supabase.js", "manifest.webmanifest",
+const CACHE = "tarefas-v2";
+const CASCA = ["./", "app.css?v=2", "app.js?v=2", "config.js", "vendor/supabase.js", "manifest.webmanifest",
                "icones/favicon.png", "icones/icone-192.png"];
 
 self.addEventListener("install", e => {
