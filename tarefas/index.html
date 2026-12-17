@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tarefas</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tarefas">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/favicon.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+
+<!-- Entrada: só quem tem conta e está na lista entra. Não existe cadastro. -->
+<form id="login" hidden autocomplete="on">
+  <img src="icones/icone-192.png" alt="" width="72" height="72">
+  <h1>Tarefas</h1>
+  <p class="sub">Só para o Israel.</p>
+  <label>E-mail<input id="login-email" type="email" name="email" autocomplete="username" inputmode="email" required></label>
+  <label>Senha<input id="login-senha" type="password" name="password" autocomplete="current-password" required></label>
+  <button type="submit" class="primario">Entrar</button>
+  <p id="login-erro" class="erro" role="alert"></p>
+</form>
+
+<div id="app" hidden>
+  <header id="topo">
+    <div class="marca"><img src="icones/favicon.png" alt="" width="22" height="22"><span id="titulo-aba">Tarefas</span><i id="vivo" title="ligação com o banco"></i></div>
+
+    <form id="novo" autocomplete="off">
+      <div class="novo-cab"><b>Adicionar</b><button type="button" id="novo-fechar" aria-label="Fechar">Fechar</button></div>
+      <div class="tipos" role="tablist">
+        <button type="button" data-tipo="tarefa" class="on">Tarefa</button>
+        <button type="button" data-tipo="projeto">Projeto</button>
+        <button type="button" data-tipo="olho">De olho</button>
+      </div>
+      <input id="novo-titulo" type="text" maxlength="300" enterkeyhint="done" placeholder="Nova tarefa… Enter grava">
+      <div class="novo-extras">
+        <div class="chips" id="novo-data">
+          <button type="button" data-d="" class="on">Sem data</button>
+          <button type="button" data-d="0">Hoje</button>
+          <button type="button" data-d="1">Amanhã</button>
+          <input type="date" id="novo-data-livre" aria-label="Outra data">
+        </div>
+        <select id="novo-rep" aria-label="Repetir">
+          <option value="">Não repete</option><option value="diaria">Todo dia</option><option value="uteis">Dias úteis</option>
+          <option value="semanal">Toda semana</option><option value="mensal">Todo mês</option>
+        </select>
+      </div>
+      <button type="submit" class="primario">Adicionar</button>
+    </form>
+
+    <div class="busca"><input id="busca" type="search" placeholder="Buscar" aria-label="Buscar" autocomplete="off"><button type="button" id="busca-fechar" aria-label="Fechar busca">✕</button></div>
+    <nav class="acoes">
+      <button type="button" id="bt-busca" class="so-cel" aria-label="Buscar">Buscar</button>
+      <button type="button" data-tela="triagem" id="bt-triagem">Triagem <b id="n-triagem"></b></button>
+      <button type="button" data-tela="historico">Histórico</button>
+      <button type="button" id="bt-ajuda" class="so-pc" title="Atalhos do teclado">?</button>
+      <button type="button" id="bt-conta" class="so-pc">Conta</button>
+    </nav>
+  </header>
+
+  <div id="aviso" hidden></div>
+
+  <main id="principal">
+    <section class="col" id="col-tarefas" aria-label="Tarefas"></section>
+    <section class="col" id="col-projetos" aria-label="Projetos"></section>
+    <section class="col" id="col-olho" aria-label="De olho"></section>
+    <section class="col" id="col-mais" aria-label="Mais"></section>
+  </main>
+  <section id="tela" hidden></section>
+
+  <aside id="detalhe" hidden aria-label="Detalhe"></aside>
+  <div id="fundo" hidden></div>
+
+  <button type="button" id="fab" aria-label="Adicionar">+</button>
+  <nav id="abas">
+    <button type="button" data-aba="hoje" class="on"><i>◎</i>Hoje<b id="n-hoje"></b></button>
+    <button type="button" data-aba="tarefas"><i>☑</i>Tarefas</button>
+    <button type="button" data-aba="projetos"><i>▤</i>Projetos<b id="n-parados"></b></button>
+    <button type="button" data-aba="olho"><i>◉</i>De olho<b id="n-rever"></b></button>
+    <button type="button" data-aba="mais"><i>⋯</i>Mais<b id="n-mais"></b></button>
+  </nav>
+
+  <div id="toast" hidden role="status"></div>
+  <div id="ajuda" hidden></div>
+</div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
