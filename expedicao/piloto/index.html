@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Estação de Bip — piloto</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light;--borda:#e2e4e8;--texto:#191919;--fraco:#666;--verde:#006c10;--ambar:#7a5200;--vermelho:#c62828;--azul:#257de0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#fff;color:var(--texto);font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:15px;padding:18px 22px;max-width:1100px}
+.num{font-variant-numeric:tabular-nums}
+header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+header h1{font-size:20px}
+header .sub{color:var(--fraco)}
+header .dir{margin-left:auto;display:flex;gap:10px}
+.btn{background:#fff;color:var(--texto);border:1px solid var(--borda);border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer;text-decoration:none}
+#explica{color:var(--fraco);margin-bottom:16px}
+.canal{border:1px solid var(--borda);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.canal h2{font-size:17px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;border:1px solid var(--borda);color:var(--fraco)}
+.tag.g{color:var(--verde);border-color:#9bd0a2;background:#f1faf2}.tag.a{color:var(--ambar);border-color:#e6cf9a;background:#fff9ea}.tag.v{color:var(--vermelho);border-color:#f0b0b0;background:#fff3f3}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.nums div{border:1px solid var(--borda);border-radius:8px;padding:9px 12px}
+.nums b{display:block;font-size:26px;line-height:1.15}
+.nums span{color:var(--fraco);font-size:13px}
+.nums .ruim b{color:var(--vermelho)}.nums .atencao b{color:var(--ambar)}
+h3{font-size:15px;margin:20px 0 8px}
+table{width:100%;border-collapse:collapse;border:1px solid var(--borda)}
+th{background:#fafbfc;color:var(--fraco);font-weight:600;text-align:left;padding:8px 12px;font-size:12px;text-transform:uppercase;border-bottom:1px solid var(--borda)}
+td{padding:8px 12px;border-bottom:1px solid var(--borda)}
+.vazio{color:var(--fraco);padding:14px}
+#aviso{display:none;background:#fff3f3;border:1px solid #f0b0b0;color:var(--vermelho);border-radius:8px;padding:10px 12px;margin-bottom:12px}
+#entrar{max-width:320px;margin:60px auto;display:grid;gap:8px}
+#entrar input,#entrar button{font:inherit;padding:9px 10px;border:1px solid var(--borda);border-radius:8px}
+#entrar button{background:var(--azul);color:#fff;border-color:var(--azul);cursor:pointer}
+#entrar p{color:var(--vermelho);min-height:1.2em}
+</style>
+</head>
+<body>
+<header><h1>Etiqueta pronta antes do bip · piloto</h1><span class="sub" id="sub"></span>
+<span class="dir"><a class="btn" id="saida" href="/expedicao">Monitor</a></span></header>
+<p id="explica">O piloto prepara a etiqueta antes do bip, só de pedido que tem que sair hoje, até o limite do canal. Preparado não é feito: o pedido só sai de "a fazer" quando a etiqueta é impressa.</p>
+<div id="aviso" role="alert"></div>
+<div id="canais"></div>
+<h3>Cancelados depois de preparar</h3>
+<table id="cancelados"></table>
+<h3>Preparados que ainda não foram impressos</h3>
+<table id="pendentes"></table>
+<script>
+/* O resultado do PILOTO do preparo da Estação de Bip 1.9 (24/12/2026). Só LÊ. No PC fala com o painel local; a versão
+   hospedada pede login e chama public.painel_bip_piloto (o mesmo acesso do detalhe da expedição). Sem dado de cliente. */
+const NUVEM = {"url": "https://suqpcevkuvpgjlmogjmw.supabase.co", "chave": "sb_publishable_CJErQAQJe5rwzUdmEvATfQ_ncQA9zbI"}; // a versão hospedada troca por {url, chave}; no PC fala com o painel_margem.py
+const $ = s => document.querySelector(s);
+const n = v => Number(v || 0).toLocaleString("pt-BR");
+const seg = v => v == null ? "—" : Number(v).toLocaleString("pt-BR", {minimumFractionDigits: 1, maximumFractionDigits: 1}) + " s";
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const diaHora = iso => iso ? new Date(iso).toLocaleString("pt-BR", {timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"}) : "";
+const NOME = {shopee: "Shopee", tiktok: "TikTok", ml: "Mercado Livre"};
+let D = null, falha = "";
+function desenhar() {
+  const av = $("#aviso"); av.style.display = falha ? "block" : "none"; av.textContent = falha ? "Não abriu: " + falha : "";
+  if (!D) return;
+  $("#sub").textContent = "lido às " + new Date(D.agora).toLocaleTimeString("pt-BR", {timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit"});
+  $("#canais").innerHTML = (D.canais || []).map(c => {
+    const cheio = c.ligado && c.preparados >= c.limite;
+    const estado = !c.ligado ? `<span class="tag">desligado: só leitura</span>` + (c.desde ? ` <span class="tag">último piloto em ${diaHora(c.desde)}</span>` : "")
+      : cheio ? `<span class="tag a">limite de ${n(c.limite)} batido: parou sozinho, segue em leitura</span>`
+      : `<span class="tag g">ligado: ${n(c.preparados)} de ${n(c.limite)}</span> <span class="tag">desde ${diaHora(c.desde)}</span>`;
+    const caixa = (v, nome, cor) => `<div class="${cor || ""}"><b class="num">${v}</b><span>${nome}</span></div>`;
+    return `<section class="canal"><h2>${NOME[c.canal] || esc(c.canal)} ${estado}</h2><div class="nums">` +
+      caixa(n(c.preparados), "preparados") + caixa(n(c.impressos), "impressos") +
+      caixa(seg(c.bip_mediana), c.bip_p90 == null ? "tempo do bip" : `tempo do bip · 9 em 10 até ${seg(c.bip_p90)}`) +
+      caixa(n(c.cancelados), "cancelados depois de preparar", c.cancelados ? "ruim" : "") +
+      caixa(n(c.nao_sairam_no_dia), "preparados que não saíram no dia", c.nao_sairam_no_dia ? "ruim" : "") + `</div></section>`; }).join("");
+  const ca = D.cancelados || [];
+  $("#cancelados").innerHTML = !ca.length ? `<tr><td class="vazio">Nenhum.</td></tr>`
+    : `<tr><th>Pedido Tiny</th><th>Canal</th><th>Preparado</th><th>Cancelado</th><th>O que foi feito</th></tr>` + ca.map(x =>
+      `<tr><td class="num"><b>${esc(x.pedido)}</b></td><td>${NOME[x.canal] || esc(x.canal)}</td><td class="num">${diaHora(x.preparado_em)}</td><td class="num">${diaHora(x.cancelado_em)}</td>` +
+      `<td>${esc(x.o_que_foi_feito)}${x.quando ? " · " + diaHora(x.quando) : ""}</td></tr>`).join("");
+  const pe = D.nao_impressos || [];
+  $("#pendentes").innerHTML = !pe.length ? `<tr><td class="vazio">Nenhum.</td></tr>`
+    : `<tr><th>Pedido Tiny</th><th>Canal</th><th>Preparado</th><th>Máquina</th><th>Dia</th></tr>` + pe.map(x =>
+      `<tr><td class="num"><b>${esc(x.pedido)}</b></td><td>${NOME[x.canal] || esc(x.canal)}</td><td class="num">${diaHora(x.preparado_em)}</td><td>${esc(x.maquina)}</td>` +
+      `<td>${x.de_hoje ? `<span class="tag">de hoje</span>` : `<span class="tag v">não saiu no dia</span>`}</td></tr>`).join("");
+}
+// ------------------------------------------------- de onde vêm os dados: o PC ou a nuvem (igual ao painel do TikTok)
+let sessao = null;
+const CHAVE_SESSAO = "painel_bip_piloto_sessao";
+function guardada(v) { try { if (v === undefined) return localStorage.getItem(CHAVE_SESSAO); v ? localStorage.setItem(CHAVE_SESSAO, v) : localStorage.removeItem(CHAVE_SESSAO); } catch (e) { return null; } }
+async function entrar(corpo, tipo) {
+  const r = await fetch(`${NUVEM.url}/auth/v1/token?grant_type=${tipo}`, {method: "POST", headers: {apikey: NUVEM.chave, "Content-Type": "application/json"}, body: JSON.stringify(corpo)});
+  if (!r.ok) throw new Error(r.status === 429 ? "Muitas tentativas. Espere um pouco." : "E-mail ou senha não conferem.");
+  const j = await r.json(); sessao = {t: j.access_token, r: j.refresh_token, ate: Date.now() + (j.expires_in - 60) * 1000};
+  guardada(j.refresh_token);   // fica neste navegador só a chave de renovação, nunca a senha
+}
+async function sair() {
+  try { await fetch(`${NUVEM.url}/auth/v1/logout?scope=local`, {method: "POST", headers: {apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`}}); } catch (e) {}
+  guardada(null); location.reload();
+}
+async function rpc(nome, corpo) {
+  if (Date.now() > sessao.ate) await entrar({refresh_token: guardada() || sessao.r}, "refresh_token");
+  const r = await fetch(`${NUVEM.url}/rest/v1/rpc/${nome}`, {method: "POST", headers: {apikey: NUVEM.chave, Authorization: `Bearer ${sessao.t}`, "Content-Type": "application/json"}, body: JSON.stringify(corpo || {})});
+  const j = await r.json(); if (!r.ok) throw new Error(r.status === 403 ? "Este usuário não tem acesso a este painel." : j.message || "erro " + r.status); return j;
+}
+async function local(url) { const r = await fetch(url, {cache: "no-store"}), j = await r.json(); if (!r.ok) throw new Error(j.erro); return j; }
+async function ler() {
+  try { D = await (NUVEM ? rpc("painel_bip_piloto", {}) : local("/expedicao/piloto/dados")); falha = ""; }
+  catch (e) { falha = String(e.message || e); }
+  desenhar();
+}
+function abrir() { ler(); setInterval(() => { if (!document.hidden) ler(); }, 60000); }
+if (NUVEM) {
+  const s = $("#saida"); s.href = "../monitor/"; s.insertAdjacentHTML("afterend", `<a class="btn" id="sair" href="#">Sair</a>`); $("#sair").onclick = e => { e.preventDefault(); sair(); };
+  const partes = [...document.body.children].filter(x => x.tagName !== "SCRIPT"); partes.forEach(x => x.hidden = true);
+  document.body.insertAdjacentHTML("afterbegin", `<form id="entrar"><h1>Estação de Bip · piloto</h1><label for="em">E-mail</label><input id="em" type="email" autocomplete="username" required><label for="se">Senha</label><input id="se" type="password" autocomplete="current-password" required><button>Entrar</button><p role="alert"></p></form>`);
+  const dentro = () => { $("#entrar").remove(); partes.forEach(x => x.hidden = false); abrir(); };
+  $("#entrar").onsubmit = async e => { e.preventDefault(); const p = $("#entrar p"), b = $("#entrar button"); p.textContent = ""; b.disabled = true;
+    try { await entrar({email: $("#em").value.trim(), password: $("#se").value}, "password"); dentro(); }
+    catch (x) { p.textContent = x.message; b.disabled = false; } };
+  if (guardada()) { const f = $("#entrar"); f.hidden = true;
+    entrar({refresh_token: guardada()}, "refresh_token").then(dentro, () => { guardada(null); f.hidden = false; }); }
+} else abrir();
+</script>
+</body>
+</html>
