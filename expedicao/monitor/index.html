@@ -51,6 +51,7 @@ header .relogio{margin-left:auto;font-size:2.8rem;font-weight:700;line-height:1}
 .nome h2{font-size:1.5rem;font-weight:700;white-space:nowrap;line-height:1.15}
 .nome small{display:block;color:var(--fraco);font-size:.95rem;font-weight:400;white-space:nowrap}
 .falta{font-size:3.2rem;font-weight:800;line-height:1}
+.falta a,.r b a{color:inherit;text-decoration:none;border-bottom:2px dotted var(--borda)}
 .falta small{display:block;font-size:.9rem;font-weight:400;color:var(--fraco);margin-top:.2rem;white-space:nowrap}
 .falta.zero{color:var(--verde-texto)}
 .v{font-size:2rem;font-weight:700;line-height:1}
@@ -200,20 +201,20 @@ function desenhar() {
   (dados.coleta || []).forEach(x => COL[[x.canal, x.loja, x.modalidade].join("|")] = x);
   G.forEach(g => { const x = COL[[g.canal, g.loja, g.modalidade].join("|")] || {}; g.coletado = x.coletado || 0; g.esperando = x.esperando || 0; g.ultima = x.ultima || null; });
   const coletado = soma("coletado"), esperando = soma("esperando");
-  // Os cartões de cima são a mesma linha de produção, somada (Israel, 28/12/2026: enxugar): para hoje → falta imprimir →
-  // impressas → coletado. Prazo vencido, para depois e o ritmo da última hora viraram a letra pequena do cartão a que pertencem.
+  // Os cartões de cima são a mesma linha de produção, somada (Israel, 28/12/2026: enxugar): falta sair hoje → impressas →
+  // coletadas. Prazo vencido, para depois e o ritmo da última hora viraram a letra pequena do cartão a que pertencem.
   const paraDepois = amanha + futuro + segurado;
   $("resumo").innerHTML = [
-    `<div class="r"><b class="num">${n(total)}</b><span><strong>para hoje</strong>${paraDepois ? `${n(paraDepois)} para depois` : "etiquetas do dia"}</span></div>`,
-    `<div class="r"><b class="num">${n(falta)}</b><span><strong>falta imprimir</strong>${[atras ? `<span style="color:var(--vermelho);font-weight:700">${vai("atrasado", `${n(atras)} com o prazo vencido`)}</span>` : "", nfHoje ? `${n(nfHoje)} esperando NF` : "", conferir ? `${n(conferir)} a conferir` : ""].filter(Boolean).join(" · ") || (falta ? "todas podem imprimir" : "tudo impresso ✓")}</span></div>`,
-    `<div class="r"><b class="num">${n(feito)}</b><span><strong>impressas</strong>${pctDia}% do dia · ${n(ritmo)} na última hora</span></div>`,
+    `<div class="r"><b class="num">${falta ? vai("falta", n(falta)) : "0"}</b><span><strong>falta sair hoje</strong>${[atras ? `<span style="color:var(--vermelho);font-weight:700">${vai("atrasado", `${n(atras)} com o prazo vencido`)}</span>` : "", nfHoje ? `${n(nfHoje)} esperando NF` : "", conferir ? `${n(conferir)} a conferir` : "", paraDepois ? `${n(paraDepois)} para depois` : ""].filter(Boolean).join(" · ") || "tudo impresso ✓"}</span></div>`,
+    `<div class="r"><b class="num">${n(feito)}</b><span><strong>impressas</strong>${pctDia}% das ${n(total)} do dia · ${n(ritmo)} na última hora</span></div>`,
     temColeta ? `<div class="r"><b class="num">${n(coletado)}</b><span><strong>coletadas</strong>${esperando ? `${n(esperando)} esperando coleta` : "nada esperando coleta"}</span></div>` : ""].join("");
 
   // todo canal que teve qualquer coisa hoje aparece, mesmo já concluído
   const V = G.filter(g => g.falta || g.feito || g.depois || g.programado || g.segurado || g.coletado || g.esperando);
-  // A LINHA DE PRODUÇÃO (Israel, 28/12/2026), da esquerda para a direita: o que tem para hoje → esperando NF → pode imprimir
-  // → impressas (a barra) → coletado. Cada número aparece uma vez só: as impressas estão na barra, não em coluna.
-  $("canais").innerHTML = `<div class="c cab"><div>Canal</div><div class="d">Para hoje</div><div class="d">Esperando NF</div><div class="d">Pode imprimir</div><div>Impressas</div><div class="d">Coletado</div><div class="d">Prazo</div></div>` +
+  // A LINHA DE PRODUÇÃO (Israel, 28/12/2026), da esquerda para a direita: falta sair hoje → esperando NF → pode imprimir
+  // → impressas (a barra, com o total do dia) → coletado. O 1º número COMEÇA com tudo e VAI DIMINUINDO a cada etiqueta
+  // impressa (ordem dele); clicar nele abre o detalhe com os pedidos daquele canal. As impressas moram só na barra.
+  $("canais").innerHTML = `<div class="c cab"><div>Canal</div><div class="d">Falta sair hoje</div><div class="d">Esperando NF</div><div class="d">Pode imprimir</div><div>Impressas</div><div class="d">Coletado</div><div class="d">Prazo</div></div>` +
     (V.map(g => {
       const tot = g.feito + g.falta, pct = tot ? Math.round(g.feito / tot * 100) : 0;
       const semCorte = g.pedido_ate >= "23:59";          // TikTok: não tem corte, o pago hoje sai hoje
@@ -228,10 +229,10 @@ function desenhar() {
         : `<div class="v num d${g.coletado ? "" : " nada"}">${g.coletado ? n(g.coletado) : "–"}<small>${[g.ultima ? "última " + horaBR(new Date(g.ultima)) : "", g.esperando ? n(g.esperando) + " esperando" : ""].filter(Boolean).join("<br>")}</small></div>`;
       return `<div class="c linha">
         <div class="nome">${LOGOS[g.canal] ? `<img src="${LOGOS[g.canal]}" alt="">` : ""}<h2>${esc(g.rotulo)}<small>${corte}</small></h2></div>
-        <div data-r="Para hoje">${valor(tot)}</div>
+        <div class="falta num d ${g.falta ? "" : "zero"}" data-r="Falta sair hoje">${g.falta ? vai("falta=" + encodeURIComponent(g.rotulo), n(g.falta)) : "0"}</div>
         <div data-r="Esperando NF">${g.sem_nf_hoje || g.conferir ? `<div class="v num d">${g.sem_nf_hoje ? `<span class="nf">${n(g.sem_nf_hoje)}</span>` : ""}${g.conferir ? `<small>${n(g.conferir)} a conferir</small>` : ""}</div>` : `<div class="v nada d">–</div>`}</div>
-        <div class="falta num d ${g.imprimir ? "" : "zero"}" data-r="Pode imprimir">${n(g.imprimir)}${pecas}</div>
-        <div class="dia"><div class="barra"><i style="width:${pct}%"></i></div><span><b class="num">${pct}%</b> · ${n(g.feito)} ${pl(g.feito, "impressa", "impressas")}</span></div>
+        <div data-r="Pode imprimir">${valor(g.imprimir, pecas)}</div>
+        <div class="dia"><div class="barra"><i style="width:${pct}%"></i></div><span><b class="num">${pct}%</b> · ${n(g.feito)} de ${n(tot)} ${pl(tot, "etiqueta", "etiquetas")}</span></div>
         <div data-r="Coletado">${coleta}</div>
         <div class="sit">${g.atrasado ? `<span class="tag">⚠ ${n(g.atrasado)} ${pl(g.atrasado, "atrasado", "atrasados")}</span><br>` : ""}${tempo}</div></div>`;
     }).join("") || `<div class="vazio">Nada para sair hoje ✓</div>`);

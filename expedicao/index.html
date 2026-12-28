@@ -71,11 +71,14 @@ const itens = l => (Array.isArray(l) ? l : []).map(i => Array.isArray(i) ? `${i[
 const LOJA = {"dymus": "Shopee", "ferramentas": "Dymus Ferramentas", "tuki": "Mercado Livre", "dymus premium": "TikTok"};
 const canal = r => (LOJA[r.loja] || r.canal || "") + (r.modalidade && r.modalidade !== "Normal" ? " " + r.modalidade : "");
 
-let D = null, aba = "cancelado", falha = "";
-const daHash = () => { const h = location.hash.slice(1); if (["cancelado", "duplicado", "erro", "reimpressao", "atrasado", "sem_nf", "parados"].includes(h)) aba = h; };
+let D = null, aba = "cancelado", falha = "", soCanal = "";
+// "#falta=Shopee Entrega Direta": o monitor manda para cá o número de um canal (Israel, 28/12/2026: "como sei quais são os 14?")
+const daHash = () => { const [h, c] = decodeURIComponent(location.hash.slice(1)).split("="); if (["falta", "cancelado", "duplicado", "erro", "reimpressao", "atrasado", "sem_nf", "parados"].includes(h)) { aba = h; soCanal = h === "falta" ? (c || "") : ""; } };
 daHash(); addEventListener("hashchange", () => { daHash(); desenhar(); });
-const DE_HOJE = ["atrasado", "sem_nf", "parados"];      // listas de pedido, só para hoje
+const DE_HOJE = ["falta", "atrasado", "sem_nf", "parados"];      // listas de pedido, só para hoje
+const ESTADO = {atrasado: "prazo vencido", vence_hoje: "vence hoje", lote: "sai no lote de hoje"};
 const ABAS = [
+  ["falta", "Falta sair hoje", "atencao", "Pedido que tem de sair hoje e ainda está sem etiqueta impressa: some daqui quando a etiqueta sai (só para hoje)."],
   ["sem_nf", "Sem NF", "atencao", "Pedido a fazer que ainda não tem nota fiscal no canal. Shopee 'Faturado' no Tiny: a NF ainda não chegou à loja. (Só para hoje.)"],
   ["parados", "Prontos há mais de 6 h", "ruim", "Etiqueta pronta para imprimir há 6 horas ou mais e ainda não impressa. Conta só das 7h às 20h, de segunda a sexta (só para hoje)."],
   ["cancelado", "Cancelados bipados", "ruim", "Pedido que já estava CANCELADO quando foi bipado. O produto tem de voltar ao estoque."],
@@ -85,6 +88,7 @@ const ABAS = [
   ["atrasado", "Atrasados sem etiqueta", "ruim", "Pedido com o prazo de envio vencido e ainda sem etiqueta impressa (só para hoje)."],
 ];
 function linhasDa(a) {
+  if (a === "falta") return (D.faltando || []).filter(f => !soCanal || f.rotulo === soCanal);
   if (a === "atrasado") return (D.faltando || []).filter(f => f.estado === "atrasado");
   if (DE_HOJE.includes(a)) return D[a] || [];
   const l = D.linhas.filter(l => l.tipo === a && !(a === "erro" && /^pedido não encontrado/i.test(l.motivo || "")));
@@ -112,12 +116,12 @@ function desenhar() {
     return `<button data-a="${k}" class="${k === aba ? "sel" : ""} ${l.length ? cor : "zero"}"><b class="num">${n(k === "erro" ? l.filter(x => !x.impresso_em).length : l.length)}</b><span>${nome}</span>` +
       `<small>${DE_HOJE.includes(k) ? "pedidos" : (k === "erro" ? `de ${n(l.length)} que falharam · ${n(bips)} bips` : `pedidos · ${n(bips)} bips`)}</small></button>`; }).join("");
   if (DE_HOJE.includes(aba) && !ehHoje) aba = "cancelado";
-  $("#explica").textContent = ABAS.find(a => a[0] === aba)[3];
+  $("#explica").textContent = ABAS.find(a => a[0] === aba)[3] + (aba === "falta" && soCanal ? ` Mostrando só ${soCanal}: clique no cartão para ver todos os canais.` : "");
   const l = filtradas();
   if (!l.length) { $("#mesa").innerHTML = `<tr><td class="vazio">Nada aqui${$("#busca").value ? " com essa busca" : " neste dia"}.</td></tr>`; return; }
   if (DE_HOJE.includes(aba)) {
-    $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th>Pago em</th><th>Prazo</th><th>${aba === "parados" ? "Pronta há" : "Tiny"}</th></tr>` +
-      l.map(f => `<tr><td class="num"><b>${esc(f.tiny || "—")}</b></td><td>${esc(f.rotulo)}</td><td class="num">${esc(f.pedido)}</td><td>${esc(itens(f.itens))}</td><td class="num">${diaHora(f.pago_em)}</td><td class="num">${f.prazo ? f.prazo.split("-").reverse().slice(0, 2).join("/") : ""}</td><td>${aba === "parados" ? `<span class="tag v">${n(f.horas)} h</span>` : `<span class="f">${esc(f.tiny_situacao || (aba === "sem_nf" ? "ainda não lido no Tiny" : ""))}</span>`}</td></tr>`).join("");
+    $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th>Pago em</th><th>Prazo</th><th>${aba === "parados" ? "Pronta há" : aba === "falta" ? "Situação" : "Tiny"}</th></tr>` +
+      l.map(f => `<tr><td class="num"><b>${esc(f.tiny || "—")}</b></td><td>${esc(f.rotulo)}</td><td class="num">${esc(f.pedido)}</td><td>${esc(itens(f.itens))}</td><td class="num">${diaHora(f.pago_em)}</td><td class="num">${f.prazo ? f.prazo.split("-").reverse().slice(0, 2).join("/") : ""}</td><td>${aba === "parados" ? `<span class="tag v">${n(f.horas)} h</span>` : aba === "falta" ? `<span class="tag ${f.estado === "atrasado" ? "v" : "c"}">${esc(ESTADO[f.estado] || f.estado || "")}</span>` : `<span class="f">${esc(f.tiny_situacao || (aba === "sem_nf" ? "ainda não lido no Tiny" : ""))}</span>`}</td></tr>`).join("");
     return;
   }
   $("#mesa").innerHTML = `<tr><th>Pedido Tiny</th><th>Canal</th><th>Pedido no canal</th><th>Itens</th><th class="n">Bips</th><th>Hora</th><th>Máquina</th><th>O que a estação disse</th><th>Como está</th></tr>` +
@@ -164,7 +168,7 @@ async function ler() {
   desenhar();
 }
 document.addEventListener("click", e => {
-  const b = e.target.closest("#abas button"); if (b) { aba = b.dataset.a; history.replaceState(null, "", "#" + aba); return desenhar(); }
+  const b = e.target.closest("#abas button"); if (b) { aba = b.dataset.a; soCanal = ""; history.replaceState(null, "", "#" + aba); return desenhar(); }
   if (e.target.id === "hoje") { pedido = null; return ler(); }
   if (e.target.id === "baixar" && D) return baixar();
 });
