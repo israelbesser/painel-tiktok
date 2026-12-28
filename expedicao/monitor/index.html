@@ -39,9 +39,7 @@ header .relogio{margin-left:auto;font-size:2.8rem;font-weight:700;line-height:1}
 .r.ruim b{color:var(--vermelho)}
 /* uma linha por canal, sempre as mesmas colunas */
 .canais{flex:2.1;min-height:0;border:1px solid var(--borda);border-radius:.7rem;display:flex;flex-direction:column;overflow:hidden}
-.c{display:grid;grid-template-columns:19rem 8.5rem 8rem 8rem 7.5rem minmax(0,1fr) 12rem 10.5rem;align-items:center;gap:0 1.1rem;padding:0 1.3rem}
-.canais.cc .c{grid-template-columns:18rem 7.5rem 6.6rem 6.6rem 6.8rem 8.6rem minmax(0,1fr) 10.5rem 9.5rem;gap:0 .8rem;padding:0 1.1rem}
-.canais.cc .nome h2{font-size:1.4rem}.canais.cc .c.cab{font-size:.84rem;letter-spacing:.03em}
+.c{display:grid;grid-template-columns:19rem 8rem 8rem 9rem minmax(0,1fr) 10rem 11rem;align-items:center;gap:0 1.2rem;padding:0 1.3rem}
 .resumo.cc .r{padding:.7rem .9rem;gap:.7rem}.resumo.cc .r b{font-size:3rem}.resumo.cc .r.leve b{font-size:2.3rem}.resumo.cc .r span,.resumo.cc .r span strong{font-size:1rem}
 .c.cab{flex:none;height:2.5rem;color:var(--fraco);font-size:.92rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--borda);background:#fafbfc}
 .c.cab div{white-space:nowrap}
@@ -53,6 +51,7 @@ header .relogio{margin-left:auto;font-size:2.8rem;font-weight:700;line-height:1}
 .nome h2{font-size:1.5rem;font-weight:700;white-space:nowrap;line-height:1.15}
 .nome small{display:block;color:var(--fraco);font-size:.95rem;font-weight:400;white-space:nowrap}
 .falta{font-size:3.2rem;font-weight:800;line-height:1}
+.falta small{display:block;font-size:.9rem;font-weight:400;color:var(--fraco);margin-top:.2rem;white-space:nowrap}
 .falta.zero{color:var(--verde-texto)}
 .v{font-size:2rem;font-weight:700;line-height:1}
 .v small{display:block;font-size:.9rem;font-weight:400;color:var(--fraco);margin-top:.2rem;white-space:nowrap}
@@ -70,7 +69,7 @@ header .relogio{margin-left:auto;font-size:2.8rem;font-weight:700;line-height:1}
 .tag{display:inline-block;background:var(--vermelho);color:#fff;font-weight:700;border-radius:.4rem;padding:.05rem .6rem;font-size:1rem}
 .vazio{flex:1;display:flex;align-items:center;justify-content:center;font-size:2.6rem;font-weight:700;color:var(--verde-texto)}
 /* o apoio da separação */
-.baixo{flex:1;display:grid;grid-template-columns:.9fr 1.2fr 1fr 1.4fr;gap:.9rem;min-height:0}
+.baixo{flex:1;display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:.9rem;min-height:0}
 .painel{border:1px solid var(--borda);border-radius:.7rem;padding:.8rem 1.1rem;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .painel h3{font-size:.86rem;color:var(--fraco);font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-bottom:.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .horas{flex:1;display:flex;align-items:flex-end;gap:2px;min-height:0}
@@ -117,14 +116,13 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
   <div class="painel"><h3>Etiquetas impressas por hora</h3><div class="horas" id="horas"></div></div>
   <div class="painel"><h3>Hoje na bancada</h3><table id="bancada"></table></div>
   <div class="painel"><h3>O que mais falta separar (peças)</h3><table id="itens"></table></div>
-  <div class="painel"><h3 id="resolver_t">Resolver agora</h3><table id="resolver"></table></div>
 </section>
 <div class="rodape" id="rodape"></div>
 <script>
 /* A tela do monitor da expedição. Só LÊ: no PC do escritório pergunta ao painel local; nas máquinas da expedição
    pergunta direto ao banco (uma função só, com o acesso de leitura que o gerador põe em ACESSO).
    A conta mora no banco (`operacao.expedicao_monitor`) e é em ETIQUETAS (pacotes): carrinho do ML com dois pedidos
-   é uma etiqueta só. Em cada canal: falta sair hoje = pode imprimir + esperando NF + a conferir. */
+   é uma etiqueta só. Em cada canal: para hoje = impressas + o que falta (pode imprimir + esperando NF + a conferir). */
 const ACESSO = /*ACESSO*/null/*FIM*/;
 const NUVEM = {"url": "https://suqpcevkuvpgjlmogjmw.supabase.co", "chave": "sb_publishable_CJErQAQJe5rwzUdmEvATfQ_ncQA9zbI"}; // a versão hospedada (com login, para o Israel) troca por {url, chave}
 const A_CADA = 30000;
@@ -202,7 +200,7 @@ function desenhar() {
   (dados.coleta || []).forEach(x => COL[[x.canal, x.loja, x.modalidade].join("|")] = x);
   G.forEach(g => { const x = COL[[g.canal, g.loja, g.modalidade].join("|")] || {}; g.coletado = x.coletado || 0; g.esperando = x.esperando || 0; g.ultima = x.ultima || null; });
   const coletado = soma("coletado"), esperando = soma("esperando");
-  $("canais").classList.toggle("cc", temColeta); $("resumo").classList.toggle("cc", temColeta);
+  $("resumo").classList.toggle("cc", temColeta);
   $("resumo").innerHTML = [
     `<div class="r"><b class="num">${n(falta)}</b><span><strong>falta sair hoje</strong>${n(imprimir)} pode imprimir${nfHoje ? ` · ${n(nfHoje)} esperando NF` : ""}${conferir ? ` · ${n(conferir)} a conferir` : ""}</span></div>`,
     `<div class="r"><b class="num">${n(feito)}</b><span><strong>${temColeta ? "impressas hoje" : "já saíram hoje"}</strong>${total ? `${pctDia}% das ${n(total)} etiquetas do dia` : "etiquetas impressas"}</span></div>`,
@@ -213,7 +211,9 @@ function desenhar() {
 
   // todo canal que teve qualquer coisa hoje aparece, mesmo já concluído
   const V = G.filter(g => g.falta || g.feito || g.depois || g.programado || g.segurado || g.coletado || g.esperando);
-  $("canais").innerHTML = `<div class="c cab"><div>Canal</div><div class="d">Falta sair hoje</div><div class="d">Pode imprimir</div><div class="d">Esperando NF</div><div class="d">${temColeta ? "Impressas hoje" : "Já saíram"}</div>${temColeta ? `<div class="d">Coletado hoje</div>` : ""}<div>Andamento do dia</div><div>Para depois</div><div class="d">Prazo</div></div>` +
+  // A LINHA DE PRODUÇÃO (Israel, 28/12/2026), da esquerda para a direita: o que tem para hoje → esperando NF → pode imprimir
+  // → impressas (a barra) → coletado. Cada número aparece uma vez só: as impressas estão na barra, não em coluna.
+  $("canais").innerHTML = `<div class="c cab"><div>Canal</div><div class="d">Para hoje</div><div class="d">Esperando NF</div><div class="d">Pode imprimir</div><div>Impressas</div><div class="d">Coletado</div><div class="d">Prazo</div></div>` +
     (V.map(g => {
       const tot = g.feito + g.falta, pct = tot ? Math.round(g.feito / tot * 100) : 0;
       const semCorte = g.pedido_ate >= "23:59";          // TikTok: não tem corte, o pago hoje sai hoje
@@ -223,19 +223,16 @@ function desenhar() {
       if (!g.falta) tempo = `<span class="ok">${(semCorte || m > 0) ? "✓ em dia" : "✓ concluído"}</span>`;
       else if (!semCorte && m > 0) tempo = "corte em " + duracao(m);
       else tempo = "sai hoje";
-      const gAmanha = g.depois + (g.programado_amanha || 0), gFuturo = g.programado - (g.programado_amanha || 0);   // programado do ML com data de amanhã é "para amanhã"
-      const depois = [gAmanha ? `<b class="num">${n(gAmanha)}</b> para amanhã` : "", gFuturo > 0 ? `<b class="num">${n(gFuturo)}</b> com data futura` : "",
-        g.segurado ? `<b class="num">${n(g.segurado)}</b> a Shopee segura (24 h)` : ""].filter(Boolean).join("<br>");
       const pecas = g.unidades_imprimir > g.imprimir ? `<small>${n(g.unidades_imprimir)} peças</small>` : "";
+      const coleta = !temColeta || !(g.coletado || g.esperando) ? `<div class="v nada d">–</div>`
+        : `<div class="v num d${g.coletado ? "" : " nada"}">${g.coletado ? n(g.coletado) : "–"}<small>${[g.ultima ? "última " + horaBR(new Date(g.ultima)) : "", g.esperando ? n(g.esperando) + " esperando" : ""].filter(Boolean).join("<br>")}</small></div>`;
       return `<div class="c linha">
         <div class="nome">${LOGOS[g.canal] ? `<img src="${LOGOS[g.canal]}" alt="">` : ""}<h2>${esc(g.rotulo)}<small>${corte}</small></h2></div>
-        <div class="falta num d ${g.falta ? "" : "zero"}" data-r="Falta sair hoje">${n(g.falta)}</div>
-        <div data-r="Pode imprimir">${valor(g.imprimir, pecas)}</div>
+        <div data-r="Para hoje">${valor(tot)}</div>
         <div data-r="Esperando NF">${g.sem_nf_hoje || g.conferir ? `<div class="v num d">${g.sem_nf_hoje ? `<span class="nf">${n(g.sem_nf_hoje)}</span>` : ""}${g.conferir ? `<small>${n(g.conferir)} a conferir</small>` : ""}</div>` : `<div class="v nada d">–</div>`}</div>
-        <div data-r="${temColeta ? "Impressas hoje" : "Já saíram"}">${valor(g.feito)}</div>
-        ${temColeta ? `<div data-r="Coletado hoje">${g.coletado || g.esperando ? `<div class="v num d${g.coletado ? "" : " nada"}">${g.coletado ? n(g.coletado) : "–"}<small>${[g.ultima ? "última " + horaBR(new Date(g.ultima)) : "", g.esperando ? n(g.esperando) + " esperando" : ""].filter(Boolean).join("<br>")}</small></div>` : `<div class="v nada d">–</div>`}</div>` : ""}
-        <div class="dia"><div class="barra"><i style="width:${pct}%"></i></div><span><b class="num">${pct}%</b> · ${n(g.feito)} de ${n(tot)} ${pl(tot, "etiqueta", "etiquetas")}</span></div>
-        <div class="depois">${depois || ""}</div>
+        <div class="falta num d ${g.imprimir ? "" : "zero"}" data-r="Pode imprimir">${n(g.imprimir)}${pecas}</div>
+        <div class="dia"><div class="barra"><i style="width:${pct}%"></i></div><span><b class="num">${pct}%</b> · ${n(g.feito)} ${pl(g.feito, "impressa", "impressas")}</span></div>
+        <div data-r="Coletado">${coleta}</div>
         <div class="sit">${g.atrasado ? `<span class="tag">⚠ ${n(g.atrasado)} ${pl(g.atrasado, "atrasado", "atrasados")}</span><br>` : ""}${tempo}</div></div>`;
     }).join("") || `<div class="vazio">Nada para sair hoje ✓</div>`);
 
@@ -256,16 +253,6 @@ function desenhar() {
   $("itens").innerHTML = (dados.itens_falta || []).slice(0, 5).map(i =>
     `<tr><td>${esc(i.sku)}</td><td class="n num">${n(i.un)} ${pl(Number(i.un), "peça", "peças")}</td><td class="f" style="text-align:right">em ${n(i.pedidos)} ${pl(i.pedidos, "etiqueta", "etiq.")}</td></tr>`).join("") ||
     `<tr><td class="f">nada pendente para hoje</td></tr>`;
-
-  // os parados na frente, deixando lugar para os sem NF; o título diz quantos são ao todo
-  const P = dados.parados || [], N = dados.sem_nf || [], quantos = Math.max(3, 5 - N.length);
-  const totalNf = soma("sem_nf"), totalPar = soma("parado"), nfVelha = N.filter(r => haQuanto(r.pago_em) >= 1440).length;
-  $("resolver_t").innerHTML = "Resolver agora" + (totalPar || totalNf ? " · " + [totalPar ? vai("parados", `${n(totalPar)} há +6 h`) : "", totalNf ? vai("sem_nf", `${n(totalNf)} sem NF`) + (nfVelha ? `, ${n(nfVelha)} há +1 dia` : "") : ""].filter(Boolean).join(" · ") : "");
-  const numero = r => r.tiny ? "Tiny " + esc(r.tiny) : esc(r.pedido);
-  const linhas = [...P.slice(0, quantos).map(r => [r, `<span class="al">pronta há ${n(Math.floor(r.horas))} h</span>`]),
-    ...N.map(r => [r, `<span class="at">sem NF${r.pago_em ? " há " + idade(haQuanto(r.pago_em)) : ""}</span>`])].slice(0, 5);
-  $("resolver").innerHTML = linhas.map(([r, o]) => `<tr><td class="num">${numero(r)}</td><td class="f e">${esc(r.rotulo)}</td><td class="n">${o}</td></tr>`).join("") ||
-    `<tr><td class="f">nada parado ✓</td></tr>`;
 
   // de onde vem: o pedido entra na hora pelo aviso do canal; a releitura completa é a conferência
   const lido = dados.lido || {}, v = lido.vendas || {}, av2 = dados.avisos || null, partes = [];
