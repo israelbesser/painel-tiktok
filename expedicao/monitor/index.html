@@ -115,7 +115,7 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
 <section class="baixo">
   <div class="painel"><h3>Etiquetas impressas por hora</h3><div class="horas" id="horas"></div></div>
   <div class="painel"><h3>Hoje na bancada</h3><table id="bancada"></table></div>
-  <div class="painel"><h3>O que mais falta separar (peças)</h3><table id="itens"></table></div>
+  <div class="painel"><h3>O que mais falta separar</h3><table id="itens"></table></div>
 </section>
 <div class="rodape" id="rodape"></div>
 <script>
@@ -200,14 +200,14 @@ function desenhar() {
   (dados.coleta || []).forEach(x => COL[[x.canal, x.loja, x.modalidade].join("|")] = x);
   G.forEach(g => { const x = COL[[g.canal, g.loja, g.modalidade].join("|")] || {}; g.coletado = x.coletado || 0; g.esperando = x.esperando || 0; g.ultima = x.ultima || null; });
   const coletado = soma("coletado"), esperando = soma("esperando");
-  $("resumo").classList.toggle("cc", temColeta);
+  // Os cartões de cima são a mesma linha de produção, somada (Israel, 28/12/2026: enxugar): para hoje → falta imprimir →
+  // impressas → coletado. Prazo vencido, para depois e o ritmo da última hora viraram a letra pequena do cartão a que pertencem.
+  const paraDepois = amanha + futuro + segurado;
   $("resumo").innerHTML = [
-    `<div class="r"><b class="num">${n(falta)}</b><span><strong>falta sair hoje</strong>${n(imprimir)} pode imprimir${nfHoje ? ` · ${n(nfHoje)} esperando NF` : ""}${conferir ? ` · ${n(conferir)} a conferir` : ""}</span></div>`,
-    `<div class="r"><b class="num">${n(feito)}</b><span><strong>${temColeta ? "impressas hoje" : "já saíram hoje"}</strong>${total ? `${pctDia}% das ${n(total)} etiquetas do dia` : "etiquetas impressas"}</span></div>`,
-    temColeta ? `<div class="r"><b class="num">${n(coletado)}</b><span><strong>coletado hoje</strong>${esperando ? `${n(esperando)} esperando coleta` : "nada esperando coleta"}</span></div>` : "",
-    atras ? `<div class="r ruim"><b class="num">${n(atras)}</b><span><strong>${vai("atrasado", "com o prazo vencido")}</strong>já contados no que falta sair</span></div>` : "",
-    (amanha || futuro || segurado) ? `<div class="r leve"><b class="num">${n(amanha + futuro + segurado)}</b><span><strong>para depois</strong>${[amanha ? `${n(amanha)} para amanhã` : "", futuro > 0 ? `${n(futuro)} com data futura` : "", segurado ? `${n(segurado)} a Shopee ainda segura` : ""].filter(Boolean).join(" · ")}</span></div>` : "",
-    `<div class="r"><b class="num">${n(ritmo)}</b><span><strong>na última hora</strong>${ritmo15 ? `${n(ritmo15)} por hora agora` : "nenhuma nos últimos 15 min"}</span></div>`].join("");
+    `<div class="r"><b class="num">${n(total)}</b><span><strong>para hoje</strong>${paraDepois ? `${n(paraDepois)} para depois` : "etiquetas do dia"}</span></div>`,
+    `<div class="r"><b class="num">${n(falta)}</b><span><strong>falta imprimir</strong>${[atras ? `<span style="color:var(--vermelho);font-weight:700">${vai("atrasado", `${n(atras)} com o prazo vencido`)}</span>` : "", nfHoje ? `${n(nfHoje)} esperando NF` : "", conferir ? `${n(conferir)} a conferir` : ""].filter(Boolean).join(" · ") || (falta ? "todas podem imprimir" : "tudo impresso ✓")}</span></div>`,
+    `<div class="r"><b class="num">${n(feito)}</b><span><strong>impressas</strong>${pctDia}% do dia · ${n(ritmo)} na última hora</span></div>`,
+    temColeta ? `<div class="r"><b class="num">${n(coletado)}</b><span><strong>coletadas</strong>${esperando ? `${n(esperando)} esperando coleta` : "nada esperando coleta"}</span></div>` : ""].join("");
 
   // todo canal que teve qualquer coisa hoje aparece, mesmo já concluído
   const V = G.filter(g => g.falta || g.feito || g.depois || g.programado || g.segurado || g.coletado || g.esperando);
@@ -246,7 +246,6 @@ function desenhar() {
 
   const maq = (dados.maquinas || []).map(m => `<tr><td>${esc(m.nome)}</td><td class="n num">${n(m.hoje)}</td><td class="f" style="text-align:right">${m.hora ? n(m.hora) + " na últ. hora" : ""}</td></tr>`).join("");
   $("bancada").innerHTML = (maq || `<tr><td class="f">nenhum bip hoje ainda</td></tr>`) +
-    (b.duplicado ? `<tr><td>${vai("duplicado", "Bipados duas vezes")}</td><td class="n num">${n(b.duplicado)}</td><td></td></tr>` : "") +
     (b.cancelado ? `<tr><td>${vai("cancelado", "Cancelados que foram bipados")}</td><td class="n num al">${n(b.cancelado)}</td><td></td></tr>` : "") +
     (b.sem_etiqueta || b.erro_sem_nf ? `<tr><td>${vai("erro", "Bipados e ainda sem etiqueta")}</td><td class="n num">${n(b.sem_etiqueta)}</td><td class="at" style="text-align:right">${b.erro_sem_nf ? n(b.erro_sem_nf) + " antes da NF" : ""}</td></tr>` : "");
 
