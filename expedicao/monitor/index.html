@@ -40,6 +40,9 @@ header .relogio{margin-left:auto;font-size:2.8rem;font-weight:700;line-height:1}
 /* uma linha por canal, sempre as mesmas colunas */
 .canais{flex:2.1;min-height:0;border:1px solid var(--borda);border-radius:.7rem;display:flex;flex-direction:column;overflow:hidden}
 .c{display:grid;grid-template-columns:19rem 8.5rem 8rem 8rem 7.5rem minmax(0,1fr) 12rem 10.5rem;align-items:center;gap:0 1.1rem;padding:0 1.3rem}
+.canais.cc .c{grid-template-columns:18rem 7.5rem 6.6rem 6.6rem 6.8rem 8.6rem minmax(0,1fr) 10.5rem 9.5rem;gap:0 .8rem;padding:0 1.1rem}
+.canais.cc .nome h2{font-size:1.4rem}.canais.cc .c.cab{font-size:.84rem;letter-spacing:.03em}
+.resumo.cc .r{padding:.7rem .9rem;gap:.7rem}.resumo.cc .r b{font-size:3rem}.resumo.cc .r.leve b{font-size:2.3rem}.resumo.cc .r span,.resumo.cc .r span strong{font-size:1rem}
 .c.cab{flex:none;height:2.5rem;color:var(--fraco);font-size:.92rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--borda);background:#fafbfc}
 .c.cab div{white-space:nowrap}
 .c.linha{flex:1;min-height:0;border-bottom:1px solid var(--linha)}
@@ -86,6 +89,7 @@ a{color:inherit;text-decoration:underline dotted;text-underline-offset:.25rem}a:
 #entrar input{width:100%;padding:9px 11px;border:1px solid var(--borda);border-radius:8px;background:#fff;color:var(--texto);font:inherit}
 #entrar button{width:100%;margin-top:18px;background:var(--azul);color:#fff;border:0;padding:10px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}#entrar p{color:var(--vermelho);min-height:20px;margin:10px 0 0}
 .rodape{white-space:nowrap;display:flex;gap:1.8rem;color:var(--fraco);font-size:.9rem}
+.rodape.cc{flex-wrap:wrap;gap:.15rem 1.8rem}
 .rodape .velho{color:var(--vermelho);font-weight:700}
 .rodape .bom{color:var(--verde-texto);font-weight:600}
 /* tela estreita (celular em pé): tudo empilhado, com rolagem */
@@ -133,7 +137,8 @@ const DETALHE = NUVEM ? "../" : "/expedicao/detalhe";      // na TV da expediç�
 // hospedado: o banco diz se este login vê o detalhe (quem tranca de verdade é a função do detalhe)
 const veDetalhe = () => !ACESSO && (!NUVEM || !!dados && dados.detalhe === true);
 const vai = (aba, dentro) => !veDetalhe() ? dentro : `<a href="${DETALHE}#${aba}" title="Ver quais são">${dentro}</a>`;
-let dados = null, lidoEm = 0, desvio = 0, falha = "";
+let dados = null, lidoEm = 0, desvio = 0, falha = "", favSOS = null;
+if (!ACESSO && !NUVEM) fetch("/expedicao/sos/favorito").then(r => r.ok ? r.text() : null).then(t => { favSOS = t; }).catch(() => {});
 const $ = id => document.getElementById(id);
 const n = v => Number(v || 0).toLocaleString("pt-BR");
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -192,16 +197,23 @@ function desenhar() {
   const imprimir = soma("imprimir"), nfHoje = soma("sem_nf_hoje"), conferir = soma("conferir");
   const progAmanha = soma("programado_amanha"), amanha = soma("depois") + progAmanha, futuro = soma("programado") - progAmanha, segurado = soma("segurado"), ritmo = b.ultima_hora || 0, ritmo15 = (b.ultimos_15 || 0) * 4;
   const total = feito + falta, pctDia = total ? Math.round(feito / total * 100) : 0;
+  // o coletado (o que a transportadora já pegou) só vem no monitor do PC por enquanto: sem ele a tela fica como era
+  const temColeta = Array.isArray(dados.coleta), COL = {};
+  (dados.coleta || []).forEach(x => COL[[x.canal, x.loja, x.modalidade].join("|")] = x);
+  G.forEach(g => { const x = COL[[g.canal, g.loja, g.modalidade].join("|")] || {}; g.coletado = x.coletado || 0; g.esperando = x.esperando || 0; g.ultima = x.ultima || null; });
+  const coletado = soma("coletado"), esperando = soma("esperando");
+  $("canais").classList.toggle("cc", temColeta); $("resumo").classList.toggle("cc", temColeta);
   $("resumo").innerHTML = [
     `<div class="r"><b class="num">${n(falta)}</b><span><strong>falta sair hoje</strong>${n(imprimir)} pode imprimir${nfHoje ? ` · ${n(nfHoje)} esperando NF` : ""}${conferir ? ` · ${n(conferir)} a conferir` : ""}</span></div>`,
-    `<div class="r"><b class="num">${n(feito)}</b><span><strong>já saíram hoje</strong>${total ? `${pctDia}% das ${n(total)} etiquetas do dia` : "etiquetas impressas"}</span></div>`,
+    `<div class="r"><b class="num">${n(feito)}</b><span><strong>${temColeta ? "impressas hoje" : "já saíram hoje"}</strong>${total ? `${pctDia}% das ${n(total)} etiquetas do dia` : "etiquetas impressas"}</span></div>`,
+    temColeta ? `<div class="r"><b class="num">${n(coletado)}</b><span><strong>coletado hoje</strong>${esperando ? `${n(esperando)} esperando coleta` : "nada esperando coleta"}</span></div>` : "",
     atras ? `<div class="r ruim"><b class="num">${n(atras)}</b><span><strong>${vai("atrasado", "com o prazo vencido")}</strong>já contados no que falta sair</span></div>` : "",
     (amanha || futuro || segurado) ? `<div class="r leve"><b class="num">${n(amanha + futuro + segurado)}</b><span><strong>para depois</strong>${[amanha ? `${n(amanha)} para amanhã` : "", futuro > 0 ? `${n(futuro)} com data futura` : "", segurado ? `${n(segurado)} a Shopee ainda segura` : ""].filter(Boolean).join(" · ")}</span></div>` : "",
     `<div class="r"><b class="num">${n(ritmo)}</b><span><strong>na última hora</strong>${ritmo15 ? `${n(ritmo15)} por hora agora` : "nenhuma nos últimos 15 min"}</span></div>`].join("");
 
   // todo canal que teve qualquer coisa hoje aparece, mesmo já concluído
-  const V = G.filter(g => g.falta || g.feito || g.depois || g.programado || g.segurado);
-  $("canais").innerHTML = `<div class="c cab"><div>Canal</div><div class="d">Falta sair hoje</div><div class="d">Pode imprimir</div><div class="d">Esperando NF</div><div class="d">Já saíram</div><div>Andamento do dia</div><div>Para depois</div><div class="d">Prazo</div></div>` +
+  const V = G.filter(g => g.falta || g.feito || g.depois || g.programado || g.segurado || g.coletado || g.esperando);
+  $("canais").innerHTML = `<div class="c cab"><div>Canal</div><div class="d">Falta sair hoje</div><div class="d">Pode imprimir</div><div class="d">Esperando NF</div><div class="d">${temColeta ? "Impressas hoje" : "Já saíram"}</div>${temColeta ? `<div class="d">Coletado hoje</div>` : ""}<div>Andamento do dia</div><div>Para depois</div><div class="d">Prazo</div></div>` +
     (V.map(g => {
       const tot = g.feito + g.falta, pct = tot ? Math.round(g.feito / tot * 100) : 0;
       const semCorte = g.pedido_ate >= "23:59";          // TikTok: não tem corte, o pago hoje sai hoje
@@ -220,7 +232,8 @@ function desenhar() {
         <div class="falta num d ${g.falta ? "" : "zero"}" data-r="Falta sair hoje">${n(g.falta)}</div>
         <div data-r="Pode imprimir">${valor(g.imprimir, pecas)}</div>
         <div data-r="Esperando NF">${g.sem_nf_hoje || g.conferir ? `<div class="v num d">${g.sem_nf_hoje ? `<span class="nf">${n(g.sem_nf_hoje)}</span>` : ""}${g.conferir ? `<small>${n(g.conferir)} a conferir</small>` : ""}</div>` : `<div class="v nada d">–</div>`}</div>
-        <div data-r="Já saíram">${valor(g.feito)}</div>
+        <div data-r="${temColeta ? "Impressas hoje" : "Já saíram"}">${valor(g.feito)}</div>
+        ${temColeta ? `<div data-r="Coletado hoje">${g.coletado || g.esperando ? `<div class="v num d${g.coletado ? "" : " nada"}">${g.coletado ? n(g.coletado) : "–"}<small>${[g.ultima ? "última " + horaBR(new Date(g.ultima)) : "", g.esperando ? n(g.esperando) + " esperando" : ""].filter(Boolean).join("<br>")}</small></div>` : `<div class="v nada d">–</div>`}</div>` : ""}
         <div class="dia"><div class="barra"><i style="width:${pct}%"></i></div><span><b class="num">${pct}%</b> · ${n(g.feito)} de ${n(tot)} ${pl(tot, "etiqueta", "etiquetas")}</span></div>
         <div class="depois">${depois || ""}</div>
         <div class="sit">${g.atrasado ? `<span class="tag">⚠ ${n(g.atrasado)} ${pl(g.atrasado, "atrasado", "atrasados")}</span><br>` : ""}${tempo}</div></div>`;
@@ -269,7 +282,12 @@ function desenhar() {
     const fotoHoje = lido.prazo_ml && new Date(lido.prazo_ml).toLocaleDateString("pt-BR", {timeZone: "America/Sao_Paulo"}) === a.toLocaleDateString("pt-BR", {timeZone: "America/Sao_Paulo"});
     partes.push(`<span class="${fotoHoje ? "" : "velho"}">prazo do ML: ${fotoHoje ? "foto de hoje às " + horaBR(new Date(lido.prazo_ml)) : "sem a foto de hoje"}</span>`);
   }
+  if (dados.coleta_sos) {                                    // Flex e Entrega Direta: a coleta vem do portal da SOS, pelo favorito
+    const ms = dados.coleta_sos.lido_em ? Math.max(0, Math.round((Date.now() - new Date(dados.coleta_sos.lido_em)) / 60000)) : null;
+    partes.push(`<span class="${ms == null || ms > 15 ? "velho" : ""}" title="A coleta do Flex e da Entrega Direta vem do portal da SOS. Arraste o link Coleta SOS para a barra de favoritos (uma vez só); abra app.logmanager.com.br/seller logado, clique nele e deixe a aba aberta.">coleta da SOS ${ms == null ? "nunca lida" : ms < 1 ? "lida agora" : "lida há " + duracao(ms)}${favSOS ? ` · <a id="favsos" href="${esc(favSOS)}" onclick="if(!location.host.endsWith('logmanager.com.br')){alert('Arraste este link para a barra de favoritos. Depois abra o portal da SOS logado, clique nele e deixe a aba aberta.');return false}">Coleta SOS</a>` : ""}</span>`);
+  }
   partes.push(`<span style="margin-left:auto">tela há ${Math.round(parado)} s</span>`);
+  $("rodape").classList.toggle("cc", !!dados.coleta_sos);
   $("rodape").innerHTML = partes.join("");
 }
 // ---- o card "Pedidos Dymus – hoje": o resumo vem do Protheus da Etilux, que não libera CORS; a página nunca fala com
