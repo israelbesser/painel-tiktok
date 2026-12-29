@@ -153,7 +153,7 @@ function desenhar() {
   $("#resumo").innerHTML = `<b class="num">${n(l.length)}</b><span class="conta">pedido${l.length === 1 ? "" : "s"} neste filtro${l.length !== D.linhas.length ? ` (de ${n(D.linhas.length)} no período)` : ""}</span>` +
     `<button class="so ${contra ? "tem" : ""} ${soContra ? "sel" : ""}" id="soContra">${soContra ? "Mostrando só os que não batem · ver todos" : `${n(contra)} em que o Tiny e o marketplace não batem`}</button>`;
   $("#baixar").disabled = !l.length;
-  if (!l.length) { $("#mesa").innerHTML = `<tr><td class="vazio">Nenhum pedido com esse filtro.</td></tr>`; $("#pag").innerHTML = ""; return; }
+  if (!l.length) { $("#mesa").innerHTML = `<tr><td class="vazio">Nenhum pedido com esse filtro entre ${soDia(D.de)} e ${soDia(D.ate)}. Pedido feito antes de ${soDia(D.desde)} não aparece nesta tela.</td></tr>`; $("#pag").innerHTML = ""; return; }
   const td = (rot, html, cls) => `<td data-l="${rot}"${cls ? ` class="${cls}"` : ""}>${html}</td>`;
   $("#mesa").innerHTML = `<thead><tr><th>Pedido Tiny</th><th>Canal</th><th>Loja</th><th>Pedido no marketplace</th><th>Data</th><th>SKUs e quantidades</th><th>Situação no Tiny</th><th>Situação no marketplace</th><th>NF</th><th>Última atualização</th></tr></thead><tbody>` +
     l.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA).map(r => `<tr class="${r.contradiz ? "contra" : ""}">` +
@@ -260,9 +260,10 @@ document.addEventListener("click", e => {
 $("#busca").addEventListener("input", () => { pagina = 0; desenhar(); });
 ["#de", "#ate"].forEach(s => $(s).addEventListener("change", () => { pagina = 0; ler(); }));
 function abrir() {
-  const hoje = hojeSP(), INICIO = "2026-12-20", sete = new Date(Date.now() - 6 * 864e5).toLocaleDateString("sv-SE", {timeZone: SP});
+  const hoje = hojeSP(), INICIO = "2026-12-20", mes = new Date(Date.now() - 29 * 864e5).toLocaleDateString("sv-SE", {timeZone: SP});
   for (const c of [$("#de"), $("#ate")]) { c.min = INICIO; c.max = hoje; }
-  $("#de").value = sete > INICIO ? sete : INICIO; $("#ate").value = hoje;
+  $("#de").value = mes > INICIO ? mes : INICIO;   // abre em 30 dias: com 7, pedido cancelado dias depois sumia da vista
+  $("#ate").value = hoje;
   ler(); setInterval(() => { if (!document.hidden) ler(true); }, 300000);
 }
 if (NUVEM) {
