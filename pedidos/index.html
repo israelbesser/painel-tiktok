@@ -260,7 +260,7 @@ document.addEventListener("click", e => {
 $("#busca").addEventListener("input", () => { pagina = 0; desenhar(); });
 ["#de", "#ate"].forEach(s => $(s).addEventListener("change", () => { pagina = 0; ler(); }));
 function abrir() {
-  const hoje = hojeSP(), INICIO = "2026-12-20", mes = new Date(Date.now() - 29 * 864e5).toLocaleDateString("sv-SE", {timeZone: SP});
+  const hoje = hojeSP(), INICIO = "2026-12-17", mes = new Date(Date.now() - 29 * 864e5).toLocaleDateString("sv-SE", {timeZone: SP});
   for (const c of [$("#de"), $("#ate")]) { c.min = INICIO; c.max = hoje; }
   $("#de").value = mes > INICIO ? mes : INICIO;   // abre em 30 dias: com 7, pedido cancelado dias depois sumia da vista
   $("#ate").value = hoje;
