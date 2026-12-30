@@ -110,7 +110,10 @@ const COR = {"Pago, a enviar": "z", "Enviado": "g", "Entregue": "g", "Aguardando
 const ORDEM = ["Aguardando pagamento", "Pago, a enviar", "Enviado", "Entregue", "Cancelado", "Cancelado sem pagamento", "Em devolução", "Devolvido", "Reembolsado", "Não entregue", "Sem marketplace", SEM_CANAL];
 const POR_PAGINA = 100;
 
-let D = null, falha = "", pagina = 0, soContra = false, lendo = false;
+let D = null, falha = "", pagina = 0, soContra = false, soPrazo = false, lendo = false;
+// prazo que a Shopee dá para enviar (só vem em pedido pago e ainda não enviado): "v" = venceu, "a" = vence em até 24 h
+const prazo = r => !r.enviar_ate ? "" : new Date(r.enviar_ate) < new Date(D.agora) ? "v" : new Date(r.enviar_ate) - new Date(D.agora) < 864e5 ? "a" : "ok";
+const prazoTxt = r => !r.enviar_ate ? "" : (prazo(r) === "v" ? "PRAZO VENCIDO em " : "enviar até ") + diaHora(r.enviar_ate).slice(0, 5) + " " + hora(r.enviar_ate);
 
 function filtradas() {
   if (!D) return [];
@@ -120,6 +123,7 @@ function filtradas() {
     (!s || (r.situacao || "").split(" / ").includes(s)) &&
     (!t || (t === "?" ? !r.tiny_situacao : r.tiny_situacao === t)) &&
     (!soContra || r.contradiz) &&
+    (!soPrazo || ["v", "a"].includes(prazo(r))) &&
     (!q || [r.tiny, r.pedido, ...(r.pedidos || [])].some(x => String(x || "").toLowerCase().includes(q))));
 }
 function opcoes(sel, lista, todos) {
@@ -148,10 +152,11 @@ function desenhar() {
   const velhos = (D.canais || []).filter(c => c.atrasado).map(nomeFonte), at = $("#atraso");
   at.style.display = velhos.length ? "block" : "none";
   at.textContent = velhos.length ? `Atenção: ${velhos.join(", ")} sem atualizar há mais de 3 horas. A situação desses pedidos pode estar velha.` : "";
-  const l = filtradas(), contra = l.filter(r => r.contradiz).length, paginas = Math.max(1, Math.ceil(l.length / POR_PAGINA));
+  const l = filtradas(), contra = l.filter(r => r.contradiz).length, urg = l.filter(r => ["v", "a"].includes(prazo(r))).length, venc = l.filter(r => prazo(r) === "v").length, paginas = Math.max(1, Math.ceil(l.length / POR_PAGINA));
   if (pagina >= paginas) pagina = paginas - 1;
   $("#resumo").innerHTML = `<b class="num">${n(l.length)}</b><span class="conta">pedido${l.length === 1 ? "" : "s"} neste filtro${l.length !== D.linhas.length ? ` (de ${n(D.linhas.length)} no período)` : ""}</span>` +
-    `<button class="so ${contra ? "tem" : ""} ${soContra ? "sel" : ""}" id="soContra">${soContra ? "Mostrando só os que não batem · ver todos" : `${n(contra)} em que o Tiny e o marketplace não batem`}</button>`;
+    `<button class="so ${contra ? "tem" : ""} ${soContra ? "sel" : ""}" id="soContra">${soContra ? "Mostrando só os que não batem · ver todos" : `${n(contra)} em que o Tiny e o marketplace não batem`}</button>` +
+    `<button class="so ${urg ? "tem" : ""} ${soPrazo ? "sel" : ""}" id="soPrazo">${soPrazo ? "Mostrando só o prazo da Shopee · ver todos" : `${n(urg)} da Shopee para enviar em até 24 h${venc ? ` (${n(venc)} já vencido${venc === 1 ? "" : "s"})` : ""}`}</button>`;
   $("#baixar").disabled = !l.length;
   if (!l.length) { $("#mesa").innerHTML = `<tr><td class="vazio">Nenhum pedido com esse filtro entre ${soDia(D.de)} e ${soDia(D.ate)}. Pedido feito antes de ${soDia(D.desde)} não aparece nesta tela.</td></tr>`; $("#pag").innerHTML = ""; return; }
   const td = (rot, html, cls) => `<td data-l="${rot}"${cls ? ` class="${cls}"` : ""}>${html}</td>`;
@@ -164,7 +169,7 @@ function desenhar() {
       td("Data", dataDe(r), "num") +
       td("SKUs", esc(itensTxt(r))) +
       td("Tiny", esc(r.tiny_situacao || "—")) +
-      td("Marketplace", `<span>${(r.situacao || "").split(" / ").map(s => `<span class="tag ${COR[s] || "c"}">${esc(s)}</span>`).join(" ")}${r.contradiz ? `<br><span class="tag v">não bate</span> <span class="f">${esc(r.contradiz)}</span>` : ""}</span>`) +
+      td("Marketplace", `<span>${(r.situacao || "").split(" / ").map(s => `<span class="tag ${COR[s] || "c"}">${esc(s)}</span>`).join(" ")}${r.contradiz ? `<br><span class="tag v">não bate</span> <span class="f">${esc(r.contradiz)}</span>` : ""}${r.enviar_ate ? `<br>${prazo(r) === "ok" ? `<span class="f">${prazoTxt(r)}</span>` : `<span class="tag ${prazo(r)}">${prazoTxt(r)}</span>`}` : ""}</span>`) +
       td("NF", esc(r.nf || ""), "num") +
       td("Atualizado", diaHora(r.lido_em), "num") + `</tr>`).join("") + `</tbody>`;
   $("#pag").innerHTML = paginas > 1 ? `<button class="btn" id="antes" ${pagina ? "" : "disabled"}>‹ Anterior</button><span>Página ${pagina + 1} de ${paginas}</span><button class="btn" id="depois" ${pagina < paginas - 1 ? "" : "disabled"}>Próxima ›</button>` : "";
@@ -212,10 +217,10 @@ function planilha(cab, linhas, larguras) {
   ]);
 }
 const CAB = ["Pedido Tiny", "Canal", "Loja", "Tipo de envio", "Pedido no marketplace", "Pedidos do carrinho (ML)", "Data do pedido", "SKUs e quantidades", "SKUs",
-  "Situação no Tiny", "Situação no marketplace", "Status original do canal", "NF", "Tiny x marketplace", "Última atualização"];
-const LARG = [13, 16, 20, 13, 24, 30, 17, 40, 30, 20, 24, 44, 10, 36, 17];
+  "Situação no Tiny", "Situação no marketplace", "Status original do canal", "NF", "Tiny x marketplace", "Última atualização", "Shopee: enviar até"];
+const LARG = [13, 16, 20, 13, 24, 30, 17, 40, 30, 20, 24, 44, 10, 36, 17, 30];
 const linhaExcel = r => [r.tiny || SEM_TINY, nomeCanal(r), nomeLoja(r), r.envio === "S" ? "" : r.envio || "", r.pedido || "", (r.pedidos || []).join(", "), dataDe(r), itensTxt(r), skusTxt(r),
-  r.tiny_situacao || "", r.situacao || "", r.original || "", r.nf || "", r.contradiz ? "NÃO BATE: " + r.contradiz : "", diaHora(r.lido_em)];
+  r.tiny_situacao || "", r.situacao || "", r.original || "", r.nf || "", r.contradiz ? "NÃO BATE: " + r.contradiz : "", diaHora(r.lido_em), prazoTxt(r)];
 async function baixar() {
   const l = filtradas(); if (!l.length) return;           // TODAS as linhas do filtro, não só a página
   const a = document.createElement("a");
@@ -253,6 +258,7 @@ async function ler(quieto) {
 document.addEventListener("click", e => {
   if (e.target.id === "baixar") return baixar();
   if (e.target.id === "soContra") { soContra = !soContra; pagina = 0; return desenhar(); }
+  if (e.target.id === "soPrazo") { soPrazo = !soPrazo; pagina = 0; return desenhar(); }
   if (e.target.id === "antes") { pagina--; desenhar(); return scrollTo(0, 0); }
   if (e.target.id === "depois") { pagina++; desenhar(); return scrollTo(0, 0); }
 });
